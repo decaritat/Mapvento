@@ -1,0 +1,84 @@
+# Architecture and implementation
+
+This document describes the current implementation of Mapvento. The code is
+the source of truth when implementation details change.
+
+## Application structure
+
+Mapvento uses Tauri 2 for its desktop shell and React, TypeScript, and Vite for
+its UI. `App` coordinates application state and features. Leaflet objects and
+map lifecycle are confined to the map integration; route and project models
+and calculations live in domain modules. File operations use an adapter that
+supports Tauri and browser environments.
+
+## Map layers and tile cache
+
+Base layers and overlays are configured in
+[`src/domain/mapLayers.ts`](../src/domain/mapLayers.ts):
+
+| Layer | Tile source | Attribution |
+| --- | --- | --- |
+| OpenStreetMap Carto | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | OpenStreetMap contributors |
+| OpenTopoMap | `https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png` | OpenStreetMap contributors, SRTM, and OpenTopoMap |
+| Waymarked hiking overlay | `https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png` | Waymarked Trails and OpenStreetMap contributors |
+| Waymarked cycling overlay | `https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png` | Waymarked Trails and OpenStreetMap contributors |
+
+Attribution is displayed by Leaflet. The configured native zoom limits are 19
+for OpenStreetMap Carto, 17 for OpenTopoMap, and 18 for both Waymarked Trails
+overlays. Layer selection and loading are managed by
+[`useMapTileLayers`](../src/integrations/map/useMapTileLayers.ts).
+
+When IndexedDB is available, `CachedTileLayer` loads tiles through
+[`tileCache`](../src/integrations/map/tileCache.ts). The cache is stored in the
+`mapvento-tile-cache` IndexedDB database and is limited to 100 MiB. Fresh
+entries are served from storage; misses and expired entries are fetched from
+the configured tile source. Successful image responses are stored according
+to the response's `Cache-Control` and `Expires` headers. `no-store` responses
+are not retained, and `no-cache` responses expire immediately. If neither
+`max-age` nor `Expires` provides an expiry, entries use a seven-day fallback.
+When the cache exceeds its size limit, least-recently-accessed entries are
+evicted first.
+
+If IndexedDB is unavailable or cache storage fails, tiles load directly and
+Mapvento reports that the browser's HTTP cache is being used. Only requested
+tiles are cached; this is not a full offline-map download, and uncached or
+expired tiles require network access.
+
+## Routing and elevation
+
+Routing requests go to the public BRouter endpoint,
+`https://brouter.de/brouter`. Mapvento sends the route's waypoint coordinates
+and selects the `hiking-beta` profile for hiking or `trekking` for cycling;
+those coordinates are sent to BRouter for route calculation. Successful
+responses provide route geometry and may provide elevations.
+Requests are cancelled when their route inputs change or the owning feature is
+removed. When routing fails, the route falls back to geometry interpolated
+between its waypoints and exposes the routing error to the user.
+
+Elevation calculations use route-provided values when they match the displayed
+geometry. Otherwise, the default elevation provider supplies synthetic values;
+there is currently no DEM-backed elevation service. Route metrics and profile
+data are calculated from the displayed geometry and elevations.
+
+Implementation: [`routing.ts`](../src/domain/routing.ts),
+[`useRouteRouting.ts`](../src/features/route-routing/useRouteRouting.ts),
+[`elevation.ts`](../src/domain/elevation.ts), and
+[`routeMetrics.ts`](../src/domain/routeMetrics.ts).
+
+## Projects and GPX files
+
+The serializable project format is version 1. It stores project metadata,
+routes, points, the selected map layer, and selected overlays. Project data is
+validated and normalized at import boundaries; unsupported versions and
+invalid structures are rejected. Project save and open operations also write
+the current project to browser `localStorage` under `mapvento-project`.
+
+GPX imports create read-only routes and points. GPX export is available for
+editable routes. File operations are adapted for Tauri's native dialogs,
+browser file-system pickers, or a browser download fallback when a picker is
+unavailable.
+
+Implementation: [`project.ts`](../src/domain/project.ts),
+[`gpx.ts`](../src/domain/gpx.ts),
+[`useProjectFiles.ts`](../src/features/project-files/useProjectFiles.ts), and
+[`projectFileAdapter.ts`](../src/features/project-files/projectFileAdapter.ts).

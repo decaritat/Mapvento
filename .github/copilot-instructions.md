@@ -63,6 +63,8 @@ Mapvento is a locally installable, cross-platform open-source application for cr
 - Validate Tauri and web development separately: `npm run build`, `npm run lint`; build Tauri only when the Rust toolchain is available.
 - Do not change unrelated files or provider attributions without a technical justification.
 - Update documentation when the architecture, providers, data format, or user interaction changes.
+- Keep `README.md` focused on the project purpose, main capabilities, supported platforms, and existing entry points. Do not add detailed implementation, architecture, provider-configuration, or cache-behavior explanations there; link to the relevant documentation instead.
+- Keep `docs/architecture.md` aligned with the verified implementation. Update it when relevant architecture, providers, map layers or cache behavior, routing or elevation, project data, or file operations change. Describe current behavior based on the code, and do not present assumptions or planned behavior as implemented facts.
 - Maintain a `Changelog.md`. Document all notable changes under the
   `[Unreleased]` category following the
   [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Suitable
@@ -70,6 +72,23 @@ Mapvento is a locally installable, cross-platform open-source application for cr
   `Security`. Prefer short statements with a key message over long, detailed
   sentences. When a release is published, assign the changes to a version with a
   date; do not silently overwrite existing entries.
+
+### User guide
+
+- For every functional change, check whether `docs/user-guide_de.md` or its
+  screenshots need updating. Tell the user the outcome and identify any
+  affected sections or images.
+- When revising the guide, keep it in German for new users: combine a guided
+  introduction with a concise reference to tools and settings, cover Windows
+  11 and Ubuntu, and describe the actual behavior and limitations.
+- Use screenshots of the real application where helpful. Identify the
+  platform and distinguish browser views from native dialogs. Use English
+  filenames with the `_de` suffix for the German guide and its images.
+- Preserve the example project
+  `docs/example_projects/fernwanderung-thueringen.mapvento.json` and its
+  routes. Change them only when the user explicitly requests it; do not
+  reconstruct an exact route from a screenshot without identifying it as an
+  approximation.
 
 ### Changelog management rules
 
