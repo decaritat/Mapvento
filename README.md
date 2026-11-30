@@ -42,6 +42,9 @@ Development and builds require:
 
 ## Development
 
+For technical architecture and implementation details, see
+[Architecture and implementation](docs/architecture.md).
+
 ### Clone the repository
 
 **Linux (Ubuntu):**

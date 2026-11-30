@@ -10,6 +10,7 @@ once released versions are maintained.
 
 ### Added
 
+- Document the current architecture and implementation details.
 - Add a German user guide with screenshots and attach its PDF to final releases.
 
 ### Changed
