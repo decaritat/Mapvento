@@ -173,7 +173,10 @@ export default function AboutDialog({ onClose }: { onClose: () => void }) {
                 </div>
                 <ul className="about-components">
                   {filtered.map((component) => {
-                    const key = `${component.ecosystem}:${component.name}@${component.version}`
+                    const key = JSON.stringify([
+                      component.ecosystem, component.name, component.version,
+                      component.license, component.repository, component.textId,
+                    ])
                     const open = expanded === key
                     return (
                       <li key={key}>

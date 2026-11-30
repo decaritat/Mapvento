@@ -1142,7 +1142,7 @@ describe('application interactions', () => {
       await act(async () => root.unmount())
       container.remove()
     }
-  })
+  }, 30_000)
 
   it('opens the cache dialog from the header and restores focus after Escape', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

@@ -117,12 +117,22 @@ function rustComponents() {
 
 const rust = rustComponents()
 const texts = {}
+const seen = new Set()
 const components = [...npmComponents(), ...(rust ?? [])]
   .sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version))
   .map(({ text, ...component }) => {
     const textId = createHash('sha256').update(text).digest('hex').slice(0, 12)
     texts[textId] = text
     return { ...component, textId }
+  })
+  .filter((component) => {
+    const key = JSON.stringify([
+      component.ecosystem, component.name, component.version,
+      component.license, component.repository, component.textId,
+    ])
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
   })
 
 mkdirSync(dirname(out), { recursive: true })

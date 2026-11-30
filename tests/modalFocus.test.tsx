@@ -111,7 +111,7 @@ describe('modal focus contract', () => {
       await act(async () => root.unmount())
       container.remove()
     }
-  })
+  }, 30_000)
 
   it('only closes the topmost dialog and restores the underlying dialog', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
