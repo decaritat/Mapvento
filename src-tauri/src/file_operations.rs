@@ -91,6 +91,69 @@ pub async fn save_project_file(
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
+#[derive(serde::Deserialize)]
+pub struct ImageExportFile {
+    filename: String,
+    data: String,
+}
+
+fn unique_image_path(folder: &std::path::Path, filename: &str) -> Result<std::path::PathBuf, String> {
+    let file_name = std::path::Path::new(filename)
+        .file_name()
+        .and_then(|value| value.to_str())
+        .ok_or_else(|| "Invalid image filename".to_string())?;
+    if file_name != filename {
+        return Err("Image filename must not contain a path".to_string());
+    }
+    let path = std::path::Path::new(file_name);
+    let stem = path.file_stem().and_then(|value| value.to_str())
+        .ok_or_else(|| "Invalid image filename".to_string())?;
+    let extension = path.extension().and_then(|value| value.to_str()).unwrap_or("");
+    for suffix in 1..=10_000 {
+        let candidate = if suffix == 1 {
+            file_name.to_string()
+        } else if extension.is_empty() {
+            format!("{stem}_{suffix}")
+        } else {
+            format!("{stem}_{suffix}.{extension}")
+        };
+        let target = folder.join(candidate);
+        if !target.exists() {
+            return Ok(target);
+        }
+    }
+    Err(format!("Could not find an unused filename for {filename}"))
+}
+
+#[tauri::command]
+pub async fn save_image_exports(
+    app: tauri::AppHandle,
+    files: Vec<ImageExportFile>,
+) -> Result<bool, String> {
+    if files.is_empty() {
+        return Ok(true);
+    }
+    let (sender, receiver) = std::sync::mpsc::channel();
+    app.dialog().file().pick_folder(move |path| {
+        let _ = sender.send(path);
+    });
+    let folder = receiver.recv().map_err(|error| error.to_string())?;
+    let Some(folder) = folder else {
+        return Ok(false);
+    };
+    let folder = folder.into_path().map_err(|error| error.to_string())?;
+
+    use base64::Engine;
+    for file in files {
+        let target = unique_image_path(&folder, &file.filename)?;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(file.data)
+            .map_err(|error| format!("Invalid image data: {error}"))?;
+        std::fs::write(target, bytes).map_err(|error| format!("Could not write image: {error}"))?;
+    }
+    Ok(true)
+}
+
 #[tauri::command]
 pub async fn save_text_file(
     app: tauri::AppHandle,

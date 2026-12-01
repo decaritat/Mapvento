@@ -1,0 +1,304 @@
+.image-export-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(1 4 9 / 65%);
+}
+
+.image-export-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(1120px, 100%);
+  max-height: min(92vh, 960px);
+  overflow: hidden;
+  color: var(--color-fg-default, #e6edf3);
+  background: var(--color-canvas-default, #0d1117);
+  border: 1px solid var(--color-border-default, #30363d);
+  border-radius: 12px;
+  box-shadow: 0 16px 48px rgb(1 4 9 / 55%);
+}
+
+.image-export-header,
+.image-export-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 20px;
+}
+
+.image-export-header {
+  border-bottom: 1px solid var(--color-border-default, #30363d);
+}
+
+.image-export-header h2,
+.image-export-header p {
+  margin: 0;
+}
+
+.image-export-header h2 {
+  font-size: 1.2rem;
+}
+
+.image-export-header p:last-child,
+.image-export-eyebrow,
+.image-export-preview-heading span,
+.image-export-resolution-note {
+  color: var(--color-fg-muted, #8b949e);
+}
+
+.image-export-eyebrow {
+  margin: 0 0 4px !important;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.image-export-close {
+  align-self: flex-start;
+  width: 34px;
+  height: 34px;
+  color: inherit;
+  font-size: 1.4rem;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.image-export-close:hover {
+  background: var(--color-neutral-muted, rgb(110 118 129 / 25%));
+}
+
+.image-export-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 310px);
+  gap: 20px;
+  min-height: 0;
+  padding: 18px 20px;
+  overflow: auto;
+}
+
+.image-export-preview-column {
+  min-width: 0;
+}
+
+.image-export-preview-heading {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.image-export-map-frame {
+  position: relative;
+  width: min(100%, 900px);
+  height: auto;
+  margin-inline: auto;
+  overflow: hidden;
+  background: #d7e3ea;
+  border: 1px solid var(--color-border-default, #30363d);
+  border-radius: 8px;
+  aspect-ratio: 16 / 10;
+}
+
+.image-export-map-preview {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  background: #d7e3ea;
+}
+
+.image-export-map-preview .leaflet-control-attribution {
+  color: #000;
+  font-size: 8px;
+  line-height: 1.15;
+  background: transparent !important;
+  text-shadow: none !important;
+}
+
+.image-export-map-preview .leaflet-control-attribution a {
+  color: #000 !important;
+}
+
+.image-export-map-preview .leaflet-control-scale-line {
+  color: #111820;
+  background: transparent;
+  border-color: #111820;
+  text-shadow: 0 0 2px #fff, 0 0 4px #fff;
+}
+
+.image-export-north-arrow {
+  display: grid;
+  justify-items: center;
+  padding: 4px 7px;
+  color: #111820;
+  font-size: 11px;
+  line-height: 1;
+  background: transparent;
+  text-shadow: 0 0 2px #fff, 0 0 4px #fff;
+}
+
+.image-export-north-label {
+  font-weight: 700;
+}
+
+.image-export-north-symbol {
+  font-size: 22px;
+}
+
+.image-export-preview-status {
+  min-height: 24px;
+  margin-top: 8px;
+  color: var(--color-fg-muted, #8b949e);
+  font-size: 0.82rem;
+}
+
+.image-export-preview-status button {
+  margin-left: 8px;
+  color: var(--color-accent-fg, #2f81f7);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.image-export-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.image-export-controls fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--color-border-default, #30363d);
+  border-radius: 8px;
+}
+
+.image-export-controls legend {
+  padding-inline: 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.image-export-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+}
+
+.image-export-controls input[type='checkbox'],
+.image-export-controls input[type='radio'],
+.image-export-confirmation input {
+  accent-color: var(--color-accent-fg, #2f81f7);
+}
+
+.image-export-control-row {
+  display: grid;
+  grid-template-columns: 1fr 112px;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.88rem;
+}
+
+.image-export-control-row input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  color: inherit;
+  background: var(--color-canvas-inset, #010409);
+  border: 1px solid var(--color-border-default, #30363d);
+  border-radius: 6px;
+}
+
+.image-export-resolution-note,
+.image-export-dimensions {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.image-export-dimensions {
+  color: var(--color-fg-default, #e6edf3);
+  font-weight: 600;
+}
+
+.image-export-format {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.image-export-overlays {
+  grid-template-columns: 1fr 1fr;
+}
+
+.image-export-footer {
+  align-items: flex-end;
+  border-top: 1px solid var(--color-border-default, #30363d);
+}
+
+.image-export-messages {
+  display: grid;
+  gap: 6px;
+  color: var(--color-fg-muted, #8b949e);
+  font-size: 0.82rem;
+}
+
+.image-export-confirmation {
+  color: var(--color-attention-fg, #d29922) !important;
+}
+
+.image-export-error {
+  color: var(--color-danger-fg, #f85149) !important;
+}
+
+.image-export-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.image-export-actions button {
+  padding: 7px 12px;
+  color: inherit;
+  background: var(--color-neutral-muted, #21262d);
+  border: 1px solid var(--color-border-default, #30363d);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.image-export-actions .image-export-save {
+  color: #fff;
+  background: var(--color-btn-primary-bg, #238636);
+  border-color: var(--color-btn-primary-bg, #238636);
+}
+
+.image-export-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (max-width: 860px) {
+  .image-export-backdrop {
+    padding: 8px;
+  }
+
+  .image-export-body {
+    grid-template-columns: 1fr;
+  }
+
+  .image-export-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .image-export-actions {
+    justify-content: flex-end;
+  }
+}

@@ -82,3 +82,25 @@ Implementation: [`project.ts`](../src/domain/project.ts),
 [`gpx.ts`](../src/domain/gpx.ts),
 [`useProjectFiles.ts`](../src/features/project-files/useProjectFiles.ts), and
 [`projectFileAdapter.ts`](../src/features/project-files/projectFileAdapter.ts).
+
+## Image export
+
+The route menu opens an image-export dialog with a live Leaflet preview. The
+preview supports the current map extent and a route-fit extent without changing
+the working map. It reuses the configured base layer and map overlays, and
+renders the focused route, selected project POIs, already-loaded visible OSM
+places, route markers, and distance markers according to the export options.
+Attribution for active map layers and visible place data remains on the image.
+
+PNG is lossless; JPEG is available for opaque map imagery. The dialog offers
+separate statistics and elevation-profile images. Export dimensions preserve
+the preview aspect ratio and use an A4/300-DPI target where the currently
+displayed tile detail allows it. Resolution is limited to that displayed
+detail; larger print resolution requires an export-appropriate tile provider.
+The preview loads only tiles for its visible viewport. Tile failures are shown
+and an incomplete image requires explicit confirmation.
+
+On Tauri, the user selects one destination folder for the batch. Browsers use a
+directory picker when available, otherwise a save dialog per image, with a
+download fallback where the browser has neither API. Existing filenames are
+preserved by generating a numbered suffix.

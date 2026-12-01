@@ -7,7 +7,7 @@ import { DEFAULT_ROUTE_COLOR, type ProjectFile, type Route } from '../../domain/
 type RouteMenu = { routeId: string; top: number; left: number }
 export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuRef, routeMenuPopoverRef,
   routeMenuButtonRef, routeCardRefs, focusRoute, openRouteActions, showRouteProperties, exportRoute,
-  confirmDeleteRoute, units }: {
+  openImageExport, confirmDeleteRoute, units }: {
   units: Units
   project: ProjectFile
   openRouteMenu: RouteMenu | null
@@ -20,6 +20,7 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
   openRouteActions: (id: string, button: HTMLButtonElement, focusLast?: boolean) => void
   showRouteProperties: (route: Route) => void
   exportRoute: (route: Route) => Promise<void>
+  openImageExport: (route: Route) => void
   confirmDeleteRoute: (route: Route) => void
 }) {
   const openMenuRoute = openRouteMenu
@@ -161,6 +162,17 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
                   onClick={() => showRouteProperties(openMenuRoute)}
                 >
                   Eigenschaften
+                </button>
+                <button
+                  className="route-menu-item"
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenRouteMenu(null)
+                    openImageExport(openMenuRoute)
+                  }}
+                >
+                  Als Bild exportieren…
                 </button>
                 {openMenuRoute.editable && (
                   <button
