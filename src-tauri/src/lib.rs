@@ -16,6 +16,7 @@ pub fn run() {
     .manage(file_operations::ProjectPaths::default())
     .invoke_handler(tauri::generate_handler![
       geocoding::search_places,
+      file_operations::save_image_exports,
       file_operations::save_text_file,
       file_operations::open_project_file,
       file_operations::save_project_file,

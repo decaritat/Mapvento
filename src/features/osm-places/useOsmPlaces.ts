@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import { getPoiIcon, poiIconSvg } from '../../integrations/map/poiIcons'
 import { cellsForBounds, PLACES_ZOOM, type PlaceCell } from './placeCells'
@@ -7,10 +7,39 @@ import { PLACE_KINDS, placeKind, type Bounds, type Place, type PlaceCategory, ty
 import { placesCache, type CachedPlaces } from './placesCache'
 import { abortPlaces, diagnosticErrorName } from './placesDiagnostics'
 
+function getVisiblePlaces(
+  entries: ReadonlyMap<string, CachedPlaces>,
+  activeKinds: readonly PlaceKindId[],
+  map: L.Map | null,
+) {
+  if (!map || !activeKinds.length) return []
+  const unique = new Map<string, { place: Place; downloadedAt: number }>()
+  for (const entry of entries.values()) {
+    for (const place of entry.places) {
+      if (place.tags.shelter_type?.trim().toLowerCase() === 'public_transport') continue
+      if (!placeKind(place, activeKinds)) continue
+      const key = `${place.type}:${place.id}`
+      const previous = unique.get(key)
+      if (!previous || previous.downloadedAt < entry.downloadedAt) {
+        unique.set(key, { place, downloadedAt: entry.downloadedAt })
+      }
+    }
+  }
+  const bounds = map.getBounds()
+  const centerLongitude = map.getCenter().lng
+  return [...unique.values()]
+    .map(({ place }) => place)
+    .filter((place) => {
+      const longitude = place.longitude + 360 * Math.round((centerLongitude - place.longitude) / 360)
+      return bounds.contains([place.latitude, longitude])
+    })
+}
+
 export type PlacesControlState = {
   selectedPlace: { place: Place; anchor: { x: number; y: number; bounds: DOMRect } } | null
   selectedKinds: PlaceKindId[]
   activeKinds: PlaceKindId[]
+  visiblePlaces: Place[]
   progress: PlacesProgress | null
   error: string
   clearing: boolean
@@ -68,6 +97,10 @@ export function useOsmPlaces(map: L.Map | null, diagnosticsEnabled = false, onPl
   const selectedMarker = useRef<L.Marker | null>(null)
   const selectedMarkerKey = useRef<string | null>(null)
   const [reloadSequence, setReloadSequence] = useState(0)
+  const visiblePlaces = useMemo(
+    () => viewport ? getVisiblePlaces(entries, activeKinds, map) : [],
+    [activeKinds, entries, map, viewport],
+  )
   const nextForce = useRef(false)
   const lastForce = useRef(false)
   const recordDiagnostic = useCallback((event: PlacesDiagnostic) => {
@@ -165,21 +198,10 @@ export function useOsmPlaces(map: L.Map | null, diagnosticsEnabled = false, onPl
   useEffect(() => {
     if (!map || !activeKinds.length || !viewport) return
     const markers = L.layerGroup().addTo(map)
-    const unique = new Map<string, { place: Place; downloadedAt: number }>()
-    for (const entry of entries.values()) {
-      for (const place of entry.places) {
-        if (place.tags.shelter_type?.trim().toLowerCase() === 'public_transport') continue
-        if (!placeKind(place, activeKinds)) continue
-        const key = `${place.type}:${place.id}`
-        const previous = unique.get(key)
-        if (!previous || previous.downloadedAt < entry.downloadedAt) unique.set(key, { place, downloadedAt: entry.downloadedAt })
-      }
-    }
-    for (const { place } of unique.values()) {
+    for (const place of getVisiblePlaces(entries, activeKinds, map)) {
       const kind = placeKind(place, activeKinds)
       if (!kind) continue
       const longitude = place.longitude + 360 * Math.round((map.getCenter().lng - place.longitude) / 360)
-      if (!map.getBounds().contains([place.latitude, longitude])) continue
       const icon = getPoiIcon(kind.icon)
       const title = place.tags.name ? `${icon.label}: ${place.tags.name}` : icon.label
       const marker = L.marker([place.latitude, longitude], {
@@ -221,7 +243,9 @@ export function useOsmPlaces(map: L.Map | null, diagnosticsEnabled = false, onPl
         })
       })
     }
-    return () => { markers.remove() }
+    return () => {
+      markers.remove()
+    }
   }, [map, activeKinds, viewport, entries, onPlaceSelected])
 
   const toggleKind = useCallback((kind: PlaceKindId, selected: boolean) => {
@@ -326,7 +350,7 @@ export function useOsmPlaces(map: L.Map | null, diagnosticsEnabled = false, onPl
   const canLoad = Boolean(needsLoad && viewport && !moving && !clearing)
   const canRefresh = Boolean(!loading && !moving && !clearing && activeKinds.length && viewport)
   return {
-    selectedPlace, selectedKinds, activeKinds, progress, error, clearing, needsLoad, canLoad, canRefresh, needsRetry,
+    selectedPlace, selectedKinds, activeKinds, visiblePlaces, progress, error, clearing, needsLoad, canLoad, canRefresh, needsRetry,
     diagnosticsEnabled, diagnostics,
     toggleKind, toggleCategory,
     load,

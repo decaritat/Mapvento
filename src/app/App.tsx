@@ -14,6 +14,7 @@ import AboutDialog from '../components/about/AboutDialog'
 import { CacheDialog } from '../components/cache/CacheDialog'
 import { ProjectHeader } from '../components/project/ProjectHeader'
 import { RouteList } from '../components/routes/RouteList'
+import { ImageExportDialog } from '../features/image-export/ImageExportDialog'
 import { RouteEditor } from '../components/routes/RouteEditor'
 import { RouteCreationDialog } from '../components/routes/RouteCreationDialog'
 import { PointEditor } from '../components/points/PointEditor'
@@ -114,6 +115,7 @@ function App() {
   const [toolMode, setToolMode] = useState<ToolMode>('route')
   const [routeCreationDialogOpen, setRouteCreationDialogOpen] = useState(false)
   const [routeCreationMode, setRouteCreationMode] = useState<'new' | 'gpx'>('new')
+  const [imageExportRoute, setImageExportRoute] = useState<Route | null>(null)
   const [elevationExpanded, setElevationExpanded] = useState(false)
   const { notice, setNotice, problems, reportProblem, dismissProblem } = useNotifications(initial.warning)
   const [cacheWarning, setCacheWarning] = useState('')
@@ -367,7 +369,7 @@ function App() {
     closeSearch,
     searchPlaces,
   } = placeSearch
-  const { mapContainer, focusRouteOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom, osmPlaces } = useLeafletMap({
+  const {   mapContainer, map: leafletMap, focusRouteOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom, osmPlaces } = useLeafletMap({
     project, setProject, activeRoute, layerId, mapLayerRetry, toolMode, routePropertiesOpen,
     start: initial.settings.start, units: settings.units, placesDiagnostics: settings.developer.placesDiagnostics,
     mapHoveredPoint: hoveredProfilePoint, selectedNode, contextMenu, setSelectedNode, setContextMenu,
@@ -909,7 +911,8 @@ function App() {
             routeMenuRef={routeMenuRef} routeMenuPopoverRef={routeMenuPopoverRef}
             routeMenuButtonRef={routeMenuButtonRef} routeCardRefs={routeCardRefs}
             focusRoute={focusRoute} openRouteActions={openRouteActions}
-            showRouteProperties={showRouteProperties} exportRoute={exportRoute} confirmDeleteRoute={confirmDeleteRoute} />
+            showRouteProperties={showRouteProperties}             exportRoute={exportRoute}
+            openImageExport={setImageExportRoute} confirmDeleteRoute={confirmDeleteRoute} />
           {routeEditor &&
             createPortal(
               <>
@@ -1047,6 +1050,15 @@ function App() {
         layerIds={[layerId, ...(project.mapOverlayIds ?? [])]} retry={retryMapLayer}
         project={project} mapZoom={mapZoom}
         diagnosticsEnabled={settings.developer.cacheDiagnostics} reportProblem={reportProblem} />}
+      {imageExportRoute && <ImageExportDialog
+        project={project}
+        route={imageExportRoute}
+        sourceMap={leafletMap}
+        layerId={layerId}
+        places={osmPlaces.visiblePlaces}
+        units={settings.units}
+        onClose={() => setImageExportRoute(null)}
+      />}
       </div>
       {exitDialogOpen && <ExitDialog onChoose={chooseExit} />}
       {projectChangeDialogOpen && <ExitDialog

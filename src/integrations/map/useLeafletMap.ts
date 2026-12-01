@@ -256,5 +256,5 @@ export function useLeafletMap({
     }
   }, [])
 
-  return { mapContainer, focusRouteOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom: mapScale.zoom, osmPlaces }
+  return {   mapContainer, map: mapInstance, focusRouteOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom: mapScale.zoom, osmPlaces }
 }
