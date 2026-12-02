@@ -8,6 +8,8 @@ once released versions are maintained.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-02
+
 ### Added
 
 - Add a collapsible route sidebar with aligned project and route actions, paired route statistics, active-route identification, detail tooltips and accessible route menus.
