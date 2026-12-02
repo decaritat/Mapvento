@@ -1,5 +1,31 @@
+.route-list-section {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.route-list-heading {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px 7px;
+  padding: 4px 0 4px 8px;
+}
+
+.route-list-heading-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 .route-list {
   display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 8px;
   overflow: auto;
@@ -7,6 +33,95 @@
 
 .route-entry {
   flex: 0 0 auto;
+}
+
+.workspace.sidebar-collapsed .route-list {
+  gap: 6px;
+}
+
+.workspace.sidebar-collapsed .route-list-heading {
+  justify-content: center;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.workspace.sidebar-collapsed .route-list-heading-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.workspace.sidebar-collapsed .route-card {
+  gap: 3px;
+  padding: 3px 4px;
+}
+
+.workspace.sidebar-collapsed .route-card-main {
+  gap: 5px;
+  padding: 4px 0;
+}
+
+.workspace.sidebar-collapsed .route-color {
+  width: 4px;
+  height: 24px;
+}
+
+.workspace.sidebar-collapsed .route-card-content {
+  gap: 0;
+  overflow: hidden;
+}
+
+.workspace.sidebar-collapsed .route-card-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-size: 0.75rem;
+}
+
+.workspace.sidebar-collapsed .route-card-meta,
+.workspace.sidebar-collapsed .route-card-stats,
+.workspace.sidebar-collapsed .lock-badge {
+  display: none;
+}
+
+.workspace.sidebar-collapsed .route-card-actions {
+  gap: 0;
+}
+
+.workspace.sidebar-collapsed .route-menu-trigger {
+  width: 24px;
+  height: 28px;
+}
+
+.route-details-tooltip {
+  position: fixed;
+  z-index: 1100;
+  display: grid;
+  width: min(260px, calc(100vw - 16px));
+  max-height: min(212px, calc(100vh - 16px));
+  gap: 5px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--panel-raised);
+  box-shadow: var(--shadow);
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
+
+.route-details-tooltip strong {
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+
+.route-details-tooltip-meta {
+  color: var(--muted);
 }
 
 .route-entry.selected {
@@ -120,9 +235,9 @@
 }
 
 .route-card-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: 4px 12px;
 }
 
 .route-card-actions {
@@ -158,7 +273,7 @@
 
 .route-menu-popover {
   position: fixed;
-  z-index: 1000;
+  z-index: 1240;
   display: grid;
   min-width: 160px;
   padding: 4px;

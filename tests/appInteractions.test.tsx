@@ -1216,6 +1216,61 @@ describe('application interactions', () => {
     }
   })
 
+  it('collapses the route sidebar while keeping route selection and actions available', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<App />))
+      const workspace = container.querySelector<HTMLElement>('.workspace')!
+      expect(workspace.classList.contains('sidebar-collapsed')).toBe(false)
+      const createRoute = button(container, 'Neue Route erstellen oder GPX importieren')
+      expect(createRoute.closest('.route-list-section')?.querySelector('h2')?.textContent).toBe('Routen')
+      expect(createRoute.querySelector('svg')).not.toBeNull()
+      expect(button(container, 'Seitenleiste verkleinern').querySelector('svg')).not.toBeNull()
+      expect(
+        container.querySelector('.sidebar-heading [aria-label="Neue Route erstellen oder GPX importieren"]'),
+      ).toBeNull()
+
+      const routeName = initialProject.routes[0].name
+      await act(async () => button(container, 'Seitenleiste verkleinern').click())
+      expect(workspace.classList.contains('sidebar-collapsed')).toBe(true)
+      expect(button(container, 'Seitenleiste vergrößern').getAttribute('aria-expanded')).toBe('false')
+
+      const routeActions = button(container, `Aktionen für ${routeName}`)
+      await act(async () => routeActions.click())
+      expect(document.querySelector('[role="menu"]')).not.toBeNull()
+      const menuItems = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+        .map((item) => item.textContent?.trim())
+      expect(menuItems).toContain('Eigenschaften')
+      expect(menuItems).toContain('Als Bild exportieren…')
+      expect(menuItems).toContain('GPX exportieren')
+      expect(workspace.classList.contains('sidebar-collapsed')).toBe(true)
+
+      const properties = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+        .find((item) => item.textContent?.trim() === 'Eigenschaften')!
+      await act(async () => properties.click())
+      expect(document.querySelector('.route-editor')).not.toBeNull()
+      expect(workspace.classList.contains('sidebar-collapsed')).toBe(true)
+      const cancel = Array.from(document.querySelectorAll<HTMLButtonElement>('.route-editor button'))
+        .find((item) => item.textContent?.trim() === 'Abbrechen')!
+      await act(async () => cancel.click())
+
+      const routeButton = Array.from(container.querySelectorAll<HTMLButtonElement>('.route-card-main'))
+        .find((item) => item.textContent?.includes(routeName))!
+      await act(async () => routeButton.click())
+      expect(container.querySelector('.route-card.selected')?.textContent).toContain(routeName)
+      expect(routeButton.getAttribute('aria-current')).toBe('true')
+
+      await act(async () => routeButton.focus())
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(routeName)
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
   it('traps focus in the About dialog and restores it after Escape', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const container = document.createElement('div')

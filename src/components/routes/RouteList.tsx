@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { useState } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { formatRouteMetrics, routeMetrics } from '../../domain/routeMetrics'
 import type { Units } from '../../domain/settings'
@@ -6,9 +7,11 @@ import { DEFAULT_ROUTE_COLOR, type ProjectFile, type Route } from '../../domain/
 
 type RouteMenu = { routeId: string; top: number; left: number }
 export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuRef, routeMenuPopoverRef,
-  routeMenuButtonRef, routeCardRefs, focusRoute, openRouteActions, showRouteProperties, exportRoute,
-  openImageExport, confirmDeleteRoute, units }: {
+  routeMenuButtonRef, routeCardRefs, focusRoute, openRouteActions, showRouteProperties, exportRoute, compact,
+  openImageExport, confirmDeleteRoute, onCreateRoute, units }: {
   units: Units
+  compact: boolean
+  onCreateRoute: () => void
   project: ProjectFile
   openRouteMenu: RouteMenu | null
   setOpenRouteMenu: Dispatch<SetStateAction<RouteMenu | null>>
@@ -26,14 +29,49 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
   const openMenuRoute = openRouteMenu
     ? project.routes.find((route) => route.id === openRouteMenu.routeId)
     : undefined
+  const [tooltip, setTooltip] = useState<{ routeId: string; top: number; left: number } | null>(null)
+  const tooltipRoute = compact && tooltip
+    ? project.routes.find((route) => route.id === tooltip.routeId)
+    : undefined
+  const tooltipMetrics = tooltipRoute
+    ? formatRouteMetrics(routeMetrics(tooltipRoute), units)
+    : undefined
+
+  function showTooltip(routeId: string, trigger: HTMLButtonElement) {
+    if (!compact) return
+    const bounds = trigger.getBoundingClientRect()
+    const sidebarRight = trigger.closest('.sidebar')?.getBoundingClientRect().right ?? bounds.right
+    const tooltipWidth = 260
+    setTooltip({
+      routeId,
+      top: Math.max(8, Math.min(bounds.top, window.innerHeight - 220)),
+      left: Math.min(sidebarRight + 8, Math.max(8, window.innerWidth - tooltipWidth - 8)),
+    })
+  }
 
   return (
     <>
-          <div className="route-list">
+      <section className="route-list-section" aria-labelledby="route-list-heading">
+          <div className="route-list-heading">
+            <h2 className="route-list-heading-title" id="route-list-heading">Routen</h2>
+            <button
+              className="icon-button route-list-add"
+              type="button"
+              title="Neue Route erstellen oder GPX importieren"
+              aria-label="Neue Route erstellen oder GPX importieren"
+              onClick={onCreateRoute}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 3.5v9M3.5 8h9" />
+              </svg>
+            </button>
+          </div>
+          <div className="route-list" onScroll={() => setTooltip(null)}>
             {project.routes.map((route) => {
               const metrics = routeMetrics(route)
               const display = formatRouteMetrics(metrics, units)
               const active = route.id === project.activeRouteId
+              const routeType = route.gpxType ?? (route.type === 'hiking' ? 'Wandern' : 'Radfahren')
               return (
                 <div className={`route-entry ${active ? 'selected' : ''}`} key={route.id}>
                   <div
@@ -46,7 +84,14 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
                     <button
                       className="route-card-main"
                       type="button"
+                      aria-current={active ? 'true' : undefined}
+                      aria-label={`${route.name}${active ? ', aktive Route' : ''}. ${routeType}, ${display.distance} ${units.distance}, ${display.duration}, Aufstieg ${display.ascent} ${units.elevation}, Abstieg ${display.descent} ${units.elevation}${route.editable ? '' : ', schreibgeschützt'}`}
+                      aria-describedby={tooltip?.routeId === route.id ? `route-details-${route.id}` : undefined}
                       onClick={() => focusRoute(route)}
+                      onPointerEnter={(event) => showTooltip(route.id, event.currentTarget)}
+                      onPointerLeave={() => setTooltip(null)}
+                      onFocus={(event) => showTooltip(route.id, event.currentTarget)}
+                      onBlur={() => setTooltip(null)}
                     >
                       <span
                         className={`route-color ${route.type}`}
@@ -97,6 +142,7 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
                           aria-label={`Aktionen für ${route.name}`}
                           title="Routenaktionen"
                           onClick={(event) => {
+                            setTooltip(null)
                             if (openRouteMenu?.routeId === route.id) {
                               setOpenRouteMenu(null)
                             } else {
@@ -122,6 +168,7 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
               )
             })}
           </div>
+      </section>
 
           {openMenuRoute &&
             openRouteMenu &&
@@ -198,6 +245,25 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
               </div>,
               document.body,
             )}
+          {tooltipRoute && tooltip && tooltipMetrics && createPortal(
+            <div
+              className="route-details-tooltip"
+              id={`route-details-${tooltipRoute.id}`}
+              role="tooltip"
+              style={{ top: tooltip.top, left: tooltip.left }}
+            >
+              <strong>{tooltipRoute.name}</strong>
+              <span className="route-details-tooltip-meta">
+                {tooltipRoute.gpxType ?? (tooltipRoute.type === 'hiking' ? 'Wandern' : 'Radfahren')}
+                {!tooltipRoute.editable && ' · Schreibgeschützt'}
+              </span>
+              <span>{tooltipMetrics.distance} {units.distance}</span>
+              <span>{tooltipMetrics.duration}</span>
+              <span>↗ {tooltipMetrics.ascent} {units.elevation}</span>
+              <span>↘ {tooltipMetrics.descent} {units.elevation}</span>
+            </div>,
+            document.body,
+          )}
     </>
   )
 }

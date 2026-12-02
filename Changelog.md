@@ -10,6 +10,7 @@ once released versions are maintained.
 
 ### Added
 
+- Add a collapsible route sidebar with aligned project and route actions, paired route statistics, active-route identification, detail tooltips and accessible route menus.
 - Export the route map as PNG or JPEG, optionally with map overlays, route statistics, and an elevation-profile image.
 - Document the current architecture and implementation details.
 - Add a German user guide with screenshots and attach its PDF to final releases.
