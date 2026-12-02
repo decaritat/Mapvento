@@ -95,6 +95,10 @@ the working map. It reuses the configured base layer and map overlays, and
 renders the focused route, selected project POIs, already-loaded visible OSM
 places, route markers, and distance markers according to the export options.
 Attribution for active map layers and visible place data remains on the image.
+The non-rotatable working map has a scale at the bottom left and no north
+arrow. The export can independently show a compass-style north arrow at the
+top left and a scale at the bottom left. The north arrow has a translucent
+circular background, while the scale has a translucent background.
 
 PNG is lossless; JPEG is available for opaque map imagery. The dialog offers
 separate statistics and elevation-profile images. Export dimensions preserve

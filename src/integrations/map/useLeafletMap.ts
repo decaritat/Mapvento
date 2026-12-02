@@ -131,18 +131,6 @@ export function useLeafletMap({
       setMapScale({ zoom: map.getZoom(), latitude: map.getCenter().lat })
     }
     map.on('zoomend moveend', updateMapScale)
-    const northArrow = new L.Control({ position: 'topright' })
-    northArrow.onAdd = () => {
-      const container = L.DomUtil.create('div', 'north-arrow-control')
-      container.innerHTML = `
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" class="north-arrow-svg" role="img" aria-label="Norden" focusable="false">
-          <path d="M12 2L6 22L12 18L18 22L12 2Z"/>
-        </svg>
-      `
-      L.DomEvent.disableClickPropagation(container)
-      return container
-    }
-    northArrow.addTo(map)
     mapRef.current = map
     setMapInstance(map)
     updateMapScale()
@@ -166,7 +154,7 @@ export function useLeafletMap({
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    const scale = L.control.scale({ position: 'topright', metric: units.distance === 'km', imperial: units.distance === 'mi', maxWidth: 120 }).addTo(map)
+    const scale = L.control.scale({ position: 'bottomleft', metric: units.distance === 'km', imperial: units.distance === 'mi', maxWidth: 120 }).addTo(map)
     return () => { scale.remove() }
   }, [units.distance])
 

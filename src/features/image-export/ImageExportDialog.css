@@ -127,28 +127,25 @@
 
 .image-export-map-preview .leaflet-control-scale-line {
   color: #111820;
-  background: transparent;
+  background: rgba(255, 255, 255, 0.8);
   border-color: #111820;
   text-shadow: 0 0 2px #fff, 0 0 4px #fff;
 }
 
 .image-export-north-arrow {
-  display: grid;
-  justify-items: center;
-  padding: 4px 7px;
-  color: #111820;
-  font-size: 11px;
-  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  color: #26343b;
   background: transparent;
-  text-shadow: 0 0 2px #fff, 0 0 4px #fff;
+  box-shadow: none;
+  text-shadow: none;
 }
 
-.image-export-north-label {
-  font-weight: 700;
-}
-
-.image-export-north-symbol {
-  font-size: 22px;
+.image-export-north-arrow svg {
+  display: block;
 }
 
 .image-export-preview-status {

@@ -92,6 +92,8 @@ describe('settings and units', () => {
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
+      expect(container.querySelector('.leaflet-bottom.leaflet-left .leaflet-control-scale')).not.toBeNull()
+      expect(container.querySelector('.north-arrow-control')).toBeNull()
       await importStoredProject(container)
       await click(container.querySelector<HTMLButtonElement>('[aria-label^="Höhenprofil ausklappen"]')!)
       const labels = Array.from(container.querySelectorAll('.elevation-axis-label-x'), (item) => item.textContent)
@@ -231,7 +233,7 @@ describe('settings and units', () => {
       expect(container.querySelector('.route-card-stats')?.textContent).toContain('90 min')
       expect(container.querySelector('.route-card-stats')?.textContent).not.toContain('ca.')
       expect(container.querySelector('.compact-metric-grid')?.textContent).toContain('492 ft höchster')
-      expect(scale.mock.calls.at(-1)?.[0]).toMatchObject({ metric: false, imperial: true })
+      expect(scale.mock.calls.at(-1)?.[0]).toMatchObject({ position: 'bottomleft', metric: false, imperial: true })
       expect(container.querySelector('.distance-marker-label')?.textContent).toContain('1,4 mi')
       await click(container.querySelector<HTMLButtonElement>('[aria-label^="Höhenprofil ausklappen"]')!)
       expect(container.querySelector('.elevation-axis-title-x')?.textContent).toContain('(mi)')

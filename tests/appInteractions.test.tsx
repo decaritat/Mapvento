@@ -70,6 +70,46 @@ describe('application interactions', () => {
     }
   })
 
+  it('keeps the north arrow exclusive to the export and toggles export overlays independently', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.stubGlobal('ResizeObserver', class {
+      observe() {}
+      disconnect() {}
+    })
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<App />))
+      const map = container.querySelector('.map-canvas .leaflet-container')!
+      expect(map.querySelector('.north-arrow-svg')).toBeNull()
+      expect(map.querySelector('.leaflet-bottom.leaflet-left .leaflet-control-scale')).not.toBeNull()
+
+      await act(async () => button(container, `Aktionen für ${initialProject.routes[0].name}`).click())
+      const exportAction = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+        .find((item) => item.textContent?.trim() === 'Als Bild exportieren…')!
+      await act(async () => exportAction.click())
+      const preview = document.querySelector('.image-export-map-preview')!
+      const arrow = () => preview.querySelector('.leaflet-top.leaflet-left .image-export-north-arrow svg[aria-label="Norden"]')
+      const scale = () => preview.querySelector('.leaflet-bottom.leaflet-left .leaflet-control-scale')
+      expect(arrow()).not.toBeNull()
+      expect(scale()).not.toBeNull()
+      const overlay = (name: string) => Array.from(document.querySelectorAll<HTMLLabelElement>('.image-export-overlays label'))
+        .find((label) => label.textContent?.trim() === name)!.querySelector('input')!
+      await act(async () => overlay('Nordpfeil').click())
+      expect(arrow()).toBeNull()
+      expect(scale()).not.toBeNull()
+      await act(async () => overlay('Maßstab').click())
+      expect(scale()).toBeNull()
+      await act(async () => overlay('Nordpfeil').click())
+      expect(arrow()).not.toBeNull()
+      expect(scale()).toBeNull()
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
   it('identifies the default, preset and custom route colors and keeps the custom color', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const container = document.createElement('div')
