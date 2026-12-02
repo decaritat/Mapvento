@@ -153,39 +153,15 @@
   color: #315a44;
 }
 
-.leaflet-control-scale {
-  margin: 10px 10px 0 0;
-}
-
 .leaflet-control-scale-line {
   border: 2px solid #26343b;
   border-top: 0;
   color: #26343b;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.8);
   font-size: 10px;
   font-weight: 700;
   line-height: 1.1;
   text-shadow: 0 0 2px rgba(255, 255, 255, 0.9);
-}
-
-.north-arrow-control {
-  display: flex;
-  width: 24px;
-  height: 24px;
-  align-items: center;
-  justify-content: center;
-  margin: 5px 10px 0 0;
-  border: 0;
-  border-radius: 0;
-  color: #26343b;
-  background: transparent;
-  box-shadow: none;
-}
-
-.north-arrow-svg {
-  display: block;
-  width: 24px;
-  height: 24px;
 }
 
 .route-node-wrapper,

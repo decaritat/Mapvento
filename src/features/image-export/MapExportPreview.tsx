@@ -11,6 +11,7 @@ import {
 import { distanceInUnit, type Units } from '../../domain/settings'
 import { formatNumber } from '../../domain/numberFormat'
 import { escapeXml } from '../../domain/xml'
+import { createNorthArrowSvg } from '../../integrations/map/northArrow'
 import { getPoiIcon, poiIconSvg } from '../../integrations/map/poiIcons'
 import { PLACE_KINDS, placeKind, type Place, type PlaceKindId } from '../osm-places/places'
 import { layers, overlayLayers } from '../../domain/mapLayers'
@@ -335,7 +336,7 @@ export const MapExportPreview = forwardRef<MapExportPreviewHandle, Props>(functi
       northControl.onAdd = () => {
         const element = L.DomUtil.create('div', 'image-export-north-arrow leaflet-control')
         element.setAttribute('aria-label', 'Norden')
-        element.innerHTML = '<span class="image-export-north-label">N</span><span class="image-export-north-symbol">▲</span>'
+        element.append(createNorthArrowSvg())
         return element
       }
       northControl.addTo(map)

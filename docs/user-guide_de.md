@@ -34,7 +34,7 @@ Statistiken der aktiven Route.
 
 ## Erste Route planen
 
-1. Wähle **+** neben dem Projektnamen und dann **Neue Route erstellen**.
+1. Wähle **+** neben **Routen** und dann **Neue Route erstellen**.
 2. Klicke mindestens zwei Punkte auf der Karte. Mapvento verbindet sie über
    den öffentlichen Dienst BRouter mit einer berechneten Wander- oder
    Fahrradroute. Weitere Klicks fügen Zwischenpunkte hinzu.
@@ -97,6 +97,8 @@ Kartenebenen können **Wanderwege** und **Fahrradrouten** eingeblendet werden.
 Die jeweiligen Anbieter- und Lizenzhinweise bleiben am Kartenrand sichtbar.
 Kartenlayer und Ebenen werden mit dem Projekt gespeichert; für den Start
 kannst du sie zusätzlich in den Einstellungen festlegen.
+Der Maßstab steht unten links. Die Karte ist nach Norden ausgerichtet und
+kann derzeit nicht gedreht werden; ein Nordpfeil wird auf ihr nicht angezeigt.
 
 ### Orte und POIs
 
@@ -148,6 +150,25 @@ die Route kann nicht in Mapvento bearbeitet oder als GPX exportiert werden.
 Eigene, bearbeitbare Routen lassen sich über **⋮ → GPX exportieren** als
 `.gpx`-Datei ausgeben. Projekt- und Routenname sowie Beschreibung werden
 beim Export übernommen.
+
+### Karte als Bild exportieren
+
+1. Öffne an der gewünschten Route **⋮ → Als Bild exportieren…**.
+2. Wähle unter **Ansicht** den aktuellen Kartenausschnitt oder die gesamte
+   Route und unter **Format** PNG oder JPG. Die Vorschau zeigt deine Auswahl,
+   ohne die Arbeitskarte zu verändern.
+3. Unter **Karten-Overlays** kannst du unter anderem den Nordpfeil, Maßstab,
+   POIs und Routenpunkte unabhängig voneinander ein- oder ausblenden.
+   Anbieter- und Lizenzhinweise bleiben sichtbar.
+4. Wähle bei Bedarf **Routenstatistik** oder **Höhenprofil** als separate
+   Zusatzbilder und klicke auf **Bilder speichern**.
+
+Die Auflösung wird in Metern pro Pixel angegeben und ist durch die sichtbaren
+Kartendetails begrenzt. Bei fehlenden Kartenkacheln oder sehr großen Bildern
+ist vor dem Export eine Bestätigung erforderlich. Du wählst den Zielordner für
+die exportierten Bilder.
+
+![Bildexport mit Routenvorschau, Nordpfeil, Maßstab und Exportoptionen](images/mapvento-image-export_de.png)
 
 ## Projekte und Hauptmenü
 
