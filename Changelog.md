@@ -30,6 +30,7 @@ once released versions are maintained.
 
 ### Fixed
 
+- Prevent inactive routes from intercepting map interactions or changing the active route.
 - Close the POI icon picker when focus leaves it so it does not cover the next field.
 - Close place search and cancel waypoint and route-line drags with Escape.
 - Protect unsaved project changes when opening or creating a project.

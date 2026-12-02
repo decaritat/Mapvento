@@ -89,7 +89,6 @@ export function useLeafletMap({
     selectedNodeRef,
     focusedRouteNodeRef,
     pointerDownRouteNodeRef,
-    setProject,
     setSelectedNode,
     setContextMenu,
     setNotice,

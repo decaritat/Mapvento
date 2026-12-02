@@ -16,7 +16,6 @@ type Props = {
   selectedNodeRef: MutableRefObject<NodeSelection | null>
   focusedRouteNodeRef: MutableRefObject<string | null>
   pointerDownRouteNodeRef: MutableRefObject<string | null>
-  setProject: (action: (current: ProjectFile) => ProjectFile) => void
   setSelectedNode: (selection: NodeSelection | null) => void
   setContextMenu: (menu: NodeContextMenu | null) => void
   setNotice: (notice: string) => void
@@ -36,7 +35,6 @@ export function useMapPointLayers({
   selectedNodeRef,
   focusedRouteNodeRef,
   pointerDownRouteNodeRef,
-  setProject,
   setSelectedNode,
   setContextMenu,
   setNotice,
@@ -58,6 +56,7 @@ export function useMapPointLayers({
     const markerDragCleanups: Array<() => void> = []
     project.routes.forEach((route) => {
       if (!route.editable) return
+      const active = route.id === project.activeRouteId
       route.nodes.forEach((node, index) => {
         const start = index === 0
         const end = index === route.nodes.length - 1 && route.nodes.length > 1
@@ -69,16 +68,19 @@ export function useMapPointLayers({
             !routePropertiesOpen &&
             toolMode === 'route' &&
             route.editable &&
-            route.id === project.activeRouteId,
-          keyboard: true,
+            active,
+          interactive: active,
+          keyboard: active,
           icon: L.divIcon({
-            className: `route-node-wrapper ${route.id === project.activeRouteId ? 'active' : ''}`,
+            className: `route-node-wrapper ${active ? 'active' : ''}`,
             html: `<span class="route-node ${positionClass}"><span class="route-node-symbol"></span><span class="route-node-number">${index + 1}</span></span>`,
             iconSize: [32, 32],
             iconAnchor: [16, 16],
           }),
           title: `${start ? 'Start' : end ? 'Ziel' : `Zwischenpunkt ${index + 1}`} – Routenpunkt ${index + 1}`,
         }).addTo(map)
+        markersRef.current.push(marker)
+        if (!active) return
         routeNodeMarkers.set(nodeKey, { marker, routeId: route.id, nodeId: node.id })
         marker.on('click', (event: L.LeafletMouseEvent) => {
           if (routePropertiesOpen) return
@@ -93,7 +95,6 @@ export function useMapPointLayers({
           } else {
             setSelectedNode({ routeId: route.id, nodeId: node.id })
           }
-          setProject((current) => ({ ...current, activeRouteId: route.id }))
           setNotice(`Routenpunkt ${index + 1} ausgewählt.`)
         })
         const onFocus = () => {
@@ -101,9 +102,6 @@ export function useMapPointLayers({
           focusedRouteNodeRef.current = nodeKey
           if (pointerDownRouteNodeRef.current === nodeKey) return
           setSelectedNode({ routeId: route.id, nodeId: node.id })
-          setProject((current) =>
-            current.activeRouteId === route.id ? current : { ...current, activeRouteId: route.id },
-          )
         }
         const markerElement = marker.getElement()
         let cancelDrag: (() => void) | null = null
@@ -149,7 +147,6 @@ export function useMapPointLayers({
           updateNode(route.id, node.id, projectCoordinate(coordinate))
         })
         markerDragCleanups.push(() => cancelDrag?.())
-        markersRef.current.push(marker)
       })
     })
     project.points.forEach((point) => {
@@ -183,7 +180,7 @@ export function useMapPointLayers({
       markersRef.current = []
       routeNodeMarkers.clear()
     }
-  }, [map, project.activeRouteId, project.points, project.routes, routePropertiesOpen, toolMode, updateNode, openPointEditor, setProject, setSelectedNode, setContextMenu, setNotice, clearRouteNodeFocus, selectedNodeRef, focusedRouteNodeRef, pointerDownRouteNodeRef, activeDragCleanupRef, suppressNextRouteClickRef])
+  }, [map, project.activeRouteId, project.points, project.routes, routePropertiesOpen, toolMode, updateNode, openPointEditor, setSelectedNode, setContextMenu, setNotice, clearRouteNodeFocus, selectedNodeRef, focusedRouteNodeRef, pointerDownRouteNodeRef, activeDragCleanupRef, suppressNextRouteClickRef])
 
   useEffect(() => {
     const routeNodeMarkers = routeNodeMarkersRef.current

@@ -55,6 +55,10 @@ Requests are cancelled when their route inputs change or the owning feature is
 removed. When routing fails, the route falls back to geometry interpolated
 between its waypoints and exposes the routing error to the user.
 
+On the working map, inactive routes and their editable waypoints remain visible
+but do not intercept pointer or keyboard interactions. Routes are selected in
+the sidebar; the active route retains its normal map editing interactions.
+
 Elevation calculations use route-provided values when they match the displayed
 geometry. Otherwise, the default elevation provider supplies synthetic values;
 there is currently no DEM-backed elevation service. Route metrics and profile

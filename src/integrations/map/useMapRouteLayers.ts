@@ -54,11 +54,14 @@ export function useMapRouteLayers({
       }).addTo(map)
       const line = L.polyline(coordinates, {
         color: active ? route.color ?? DEFAULT_ROUTE_COLOR : '#78909c',
+        interactive: active,
         lineCap: 'round',
         lineJoin: 'round',
         opacity: active ? 0.95 : 0.6,
         weight: lineWeight,
       }).addTo(map)
+      routeLayersRef.current.push(outline, line)
+      if (!active) return
       const neighborsAt = (latlng: L.LatLng): [RouteNode, RouteNode] | null => {
         const index = getRouteInsertionIndex(route.nodes, projectCoordinate(latlng), getDisplayedRouteCoordinates(route))
         return index === null ? null : [route.nodes[index - 1], route.nodes[index]]
@@ -226,7 +229,6 @@ export function useMapRouteLayers({
       line.on('mousemove', onMouseMove)
       line.on('mouseout', onMouseOut)
       line.on('mousedown', onMouseDown)
-      routeLayersRef.current.push(outline, line)
       dragCleanups.push(() => {
         cleanupDrag?.()
         line.off('click', onClick)
