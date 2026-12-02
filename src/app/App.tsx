@@ -105,6 +105,7 @@ function App() {
   const [settings, setSettings] = useState(initial.settings)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [editingProjectName, setEditingProjectName] = useState(false)
   const [projectNameDraft, setProjectNameDraft] = useState('')
   const [projectDescriptionDraft, setProjectDescriptionDraft] = useState('')
@@ -742,10 +743,14 @@ function App() {
 
   function openRouteActions(routeId: string, button: HTMLButtonElement, focusLast = false) {
     const bounds = button.getBoundingClientRect()
+    const sidebarRight = button.closest('.sidebar')?.getBoundingClientRect().right
+    const preferredLeft = sidebarCollapsed && sidebarRight !== undefined
+      ? sidebarRight + 8
+      : bounds.right - 160
     setOpenRouteMenu({
       routeId,
-      top: Math.max(8, Math.min(bounds.bottom + 5, window.innerHeight - 130)),
-      left: Math.max(8, Math.min(bounds.right - 160, window.innerWidth - 168)),
+      top: Math.max(8, Math.min(bounds.bottom + 5, window.innerHeight - 168)),
+      left: Math.max(8, Math.min(preferredLeft, window.innerWidth - 168)),
       focusLast,
     })
   }
@@ -813,8 +818,8 @@ function App() {
         openCache={() => setCacheOpen(true)} openAbout={() => setAboutOpen(true)} openSettings={() => setSettingsOpen(true)}
         desktop={isTauri()} exitApp={() => { void exitApp() }} />
 
-      <main className="workspace">
-        <aside className="sidebar">
+      <main className={`workspace${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+        <aside className="sidebar" id="route-sidebar">
           <div className={`sidebar-heading ${editingProjectName ? 'editing' : ''}`}>
             <div>
               <span className="eyebrow">Projekt</span>
@@ -835,7 +840,7 @@ function App() {
                     aria-label="Projektname"
                   />
                 ) : (
-                  <div className="project-name-display" aria-label="Projektname">
+                  <div className="project-name-display" aria-label="Projektname" title={project.name}>
                     {project.name}
                   </div>
                 )}
@@ -896,18 +901,31 @@ function App() {
                 </div>
               )}
             </div>
-            <button
-              className="icon-button"
-              type="button"
-              title="Neue Route erstellen oder GPX importieren"
-              aria-label="Neue Route erstellen oder GPX importieren"
-              onClick={openRouteCreationDialog}
-            >
-              +
-            </button>
+            <div className="sidebar-heading-actions">
+              <button
+                className="icon-button sidebar-collapse-toggle"
+                type="button"
+                title={sidebarCollapsed ? 'Seitenleiste vergrößern' : 'Seitenleiste verkleinern'}
+                aria-label={sidebarCollapsed ? 'Seitenleiste vergrößern' : 'Seitenleiste verkleinern'}
+                aria-expanded={!sidebarCollapsed}
+                aria-controls="route-sidebar"
+                disabled={editingProjectName}
+                onClick={() => {
+                  setOpenRouteMenu(null)
+                  setSidebarCollapsed((collapsed) => !collapsed)
+                }}
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d={sidebarCollapsed ? 'm6 3 5 5-5 5' : 'm10 3-5 5 5 5'} />
+                </svg>
+              </button>
+            </div>
           </div>
 
-          <RouteList project={project} units={settings.units} openRouteMenu={openRouteMenu} setOpenRouteMenu={setOpenRouteMenu}
+          <RouteList key={sidebarCollapsed ? 'compact' : 'expanded'} project={project}
+            units={settings.units} compact={sidebarCollapsed}
+            onCreateRoute={openRouteCreationDialog}
+            openRouteMenu={openRouteMenu} setOpenRouteMenu={setOpenRouteMenu}
             routeMenuRef={routeMenuRef} routeMenuPopoverRef={routeMenuPopoverRef}
             routeMenuButtonRef={routeMenuButtonRef} routeCardRefs={routeCardRefs}
             focusRoute={focusRoute} openRouteActions={openRouteActions}

@@ -249,6 +249,10 @@ textarea:focus {
   grid-template-columns: 312px minmax(0, 1fr);
 }
 
+.workspace.sidebar-collapsed {
+  grid-template-columns: 88px minmax(0, 1fr);
+}
+
 .content-column {
   min-width: 0;
   min-height: 0;
@@ -274,14 +278,13 @@ textarea:focus {
   flex: 0 0 auto;
   max-height: 40%;
   overflow: auto;
-  margin: 0 7px 18px;
-  padding: 8px;
+  margin: 0 0 18px 7px;
+  padding: 8px 0 8px 8px;
   border: 1px solid transparent;
   border-radius: 9px;
   transition: 140ms ease;
 }
 
-.sidebar-heading:focus-within,
 .sidebar-heading.editing {
   border-color: var(--border-strong);
   background: var(--panel-raised);
@@ -330,6 +333,84 @@ textarea:focus {
 .sidebar-heading > div {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.sidebar-heading-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.sidebar-heading-actions .sidebar-collapse-toggle,
+.route-list-heading .route-list-add {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.sidebar-collapse-toggle svg,
+.route-list-add svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.sidebar-collapse-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.workspace.sidebar-collapsed .sidebar {
+  padding: 18px 7px 12px;
+}
+
+.workspace.sidebar-collapsed .sidebar-heading {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  max-height: none;
+  overflow: visible;
+  margin: 0 0 14px;
+  padding: 5px 3px;
+}
+
+.workspace.sidebar-collapsed .sidebar-heading > div {
+  width: 100%;
+  flex: 0 0 auto;
+}
+
+.workspace.sidebar-collapsed .sidebar-heading .eyebrow,
+.workspace.sidebar-collapsed .project-description {
+  display: none;
+}
+
+.workspace.sidebar-collapsed .project-title-row {
+  justify-content: center;
+}
+
+.workspace.sidebar-collapsed .project-name-display {
+  width: 100%;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+}
+
+.workspace.sidebar-collapsed .project-name-edit {
+  display: none;
+}
+
+.workspace.sidebar-collapsed .sidebar-heading-actions {
+  justify-content: center;
+  gap: 4px;
 }
 
 .project-name[readonly] {
