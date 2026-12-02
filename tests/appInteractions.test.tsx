@@ -146,6 +146,112 @@ describe('application interactions', () => {
     }
   })
 
+  it('lets map interactions pass through inactive routes and restores their interactions on selection', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    localStorage.setItem('mapvento-project', JSON.stringify({
+      ...initialProject,
+      routes: [
+        {
+          ...initialProject.routes[0],
+          name: 'Aktive Route',
+          nodes: [{ id: 'a1', coordinate: [10, 50] }, { id: 'a2', coordinate: [11, 51] }],
+          geometry: [[10, 50], [11, 51]],
+          routingState: 'ready',
+        },
+        {
+          ...initialProject.routes[0],
+          id: 'route-2',
+          name: 'Andere Route',
+          nodes: [{ id: 'b1', coordinate: [13, 52] }, { id: 'b2', coordinate: [14, 53] }],
+          geometry: [[13, 52], [14, 53]],
+          routingState: 'ready',
+        },
+      ],
+    }))
+    const mapSpy = vi.spyOn(L, 'map')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<App />))
+      await importStoredProject(container)
+      const map = mapSpy.mock.results[0].value
+      const markerAt = (lat: number, lng: number) => {
+        let result: L.Marker | undefined
+        map.eachLayer((layer: L.Layer) => {
+          if (layer instanceof L.Marker && layer.getLatLng().equals(L.latLng(lat, lng))) result = layer
+        })
+        if (!result) throw new Error('Route marker not found')
+        return result
+      }
+      const routeLine = (weight: number) => {
+        let result: L.Polyline | undefined
+        map.eachLayer((layer: L.Layer) => {
+          if (layer instanceof L.Polyline && layer.options.weight === weight) result = layer
+        })
+        if (!result) throw new Error('Route line not found')
+        return result
+      }
+      const inactiveMarker = markerAt(52, 13)
+      expect(inactiveMarker.options.interactive).toBe(false)
+      expect(inactiveMarker.options.keyboard).toBe(false)
+      expect(inactiveMarker.getElement()?.classList.contains('leaflet-interactive')).toBe(false)
+      expect(inactiveMarker.getElement()?.hasAttribute('tabindex')).toBe(false)
+      expect(routeLine(3).options.interactive).toBe(false)
+      expect(routeLine(4).options.interactive).toBe(true)
+      expect(markerAt(50, 10).options.keyboard).toBe(true)
+
+      await act(async () => map.fire('click', {
+        latlng: L.latLng(52, 13),
+        originalEvent: new MouseEvent('click'),
+      }))
+      expect(container.querySelectorAll('.route-node-wrapper.active')).toHaveLength(3)
+      let addedAtClick = false
+      map.eachLayer((layer: L.Layer) => {
+        if (
+          layer instanceof L.Marker &&
+          layer.getElement()?.classList.contains('route-node-wrapper') &&
+          layer.getElement()?.classList.contains('active') &&
+          layer.getLatLng().equals(L.latLng(52, 13))
+        ) addedAtClick = true
+      })
+      expect(addedAtClick).toBe(true)
+      expect(container.querySelector('.route-card.selected')?.textContent).toContain('Aktive Route')
+
+      await act(async () => button(container, 'Karte verschieben, schreibgeschützt').click())
+      expect(routeLine(3).options.interactive).toBe(false)
+      await act(async () => map.fire('click', {
+        latlng: L.latLng(52.5, 13.5),
+        originalEvent: new MouseEvent('click'),
+      }))
+      expect(container.querySelectorAll('.route-node-wrapper.active')).toHaveLength(3)
+
+      await act(async () => button(container, 'Punkt oder POI setzen').click())
+      expect(routeLine(3).options.interactive).toBe(false)
+      await act(async () => map.fire('click', {
+        latlng: L.latLng(52.5, 13.5),
+        originalEvent: new MouseEvent('click'),
+      }))
+      expect(document.querySelector('[aria-label="Neuen POI anlegen"]')).not.toBeNull()
+      await act(async () => button(document, 'POI-Eigenschaften verwerfen und schließen').click())
+
+      const routeButton = Array.from(container.querySelectorAll<HTMLButtonElement>('.route-card-main'))
+        .find((element) => element.textContent?.includes('Andere Route'))!
+      await act(async () => routeButton.click())
+      expect(container.querySelector('.route-card.selected')?.textContent).toContain('Andere Route')
+      expect(markerAt(52, 13).options.interactive).toBe(true)
+      expect(markerAt(52, 13).options.keyboard).toBe(true)
+      expect(markerAt(50, 10).options.interactive).toBe(false)
+      expect(markerAt(50, 10).options.keyboard).toBe(false)
+      expect(routeLine(3).options.interactive).toBe(false)
+      expect(routeLine(4).options.interactive).toBe(true)
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
   it('prepares an OSM POI draft without saving until the user accepts it', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.useFakeTimers()
