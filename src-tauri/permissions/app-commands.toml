@@ -6,5 +6,6 @@ commands.allow = [
   "save_text_file",
   "open_project_file",
   "save_project_file",
+  "save_image_exports",
   "exit_app"
 ]
