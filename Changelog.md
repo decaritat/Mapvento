@@ -8,12 +8,18 @@ once released versions are maintained.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-03
+
+### Fixed
+
+- Allow desktop image exports and include route geometry in saved images.
+
 ## [0.3.0] - 2026-12-02
 
 ### Added
 
 - Add a collapsible route sidebar with aligned project and route actions, paired route statistics, active-route identification, detail tooltips and accessible route menus.
-- Export the route map as PNG or JPEG, optionally with map overlays, route statistics, and an elevation-profile image.
+- Export the route map as PNG or JPEG with visible route geometry, optionally with map overlays, route statistics, and an elevation-profile image.
 - Document the current architecture and implementation details.
 - Add a German user guide with screenshots and attach its PDF to final releases.
 
