@@ -194,7 +194,7 @@ export const MapExportPreview = forwardRef<MapExportPreviewHandle, Props>(functi
       zoomControl: false,
       zoomSnap: 0,
       maxZoom: baseLayer.maxNativeZoom,
-      preferCanvas: true,
+      preferCanvas: false,
       fadeAnimation: false,
       zoomAnimation: false,
       markerZoomAnimation: false,
