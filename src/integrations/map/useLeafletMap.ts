@@ -9,6 +9,7 @@ import { useMapPointLayers } from './useMapPointLayers'
 import { useMapDistanceMarkers } from './useMapDistanceMarkers'
 import { useMapProfileMarker } from './useMapProfileMarker'
 import { useMapEditingInteractions } from './useMapEditingInteractions'
+import { useMapMeasurement } from './useMapMeasurement'
 import { useOsmPlaces } from '../../features/osm-places/useOsmPlaces'
 
 type Props = {
@@ -22,6 +23,7 @@ type Props = {
   mapLayerRetry: { layerId: string; sequence: number } | null
   toolMode: ToolMode
   routePropertiesOpen: boolean
+  projectGeneration: number
   mapHoveredPoint: ProfilePointDetails | null
   selectedNode: NodeSelection | null
   contextMenu: NodeContextMenu | null
@@ -37,7 +39,7 @@ type Props = {
 }
 
 export function useLeafletMap({
-  project, setProject, activeRoute, layerId, start, units, placesDiagnostics, mapLayerRetry, toolMode, routePropertiesOpen,
+  project, setProject, activeRoute, layerId, start, units, placesDiagnostics, mapLayerRetry, toolMode, routePropertiesOpen, projectGeneration,
   mapHoveredPoint: hoveredProfilePoint, selectedNode, contextMenu, setSelectedNode,
   setContextMenu, setErrorBanner, setNotice, setCacheWarning, setSearchMessage, openPointEditor,
   updateNode, insertNodeAtCoordinate,
@@ -78,7 +80,8 @@ export function useLeafletMap({
     openPointEditor,
   })
 
-  const osmPlaces = useOsmPlaces(mapInstance, placesDiagnostics, clearRouteNodeFocus)
+  const osmPlaces = useOsmPlaces(mapInstance, placesDiagnostics, clearRouteNodeFocus, toolMode !== 'measure')
+  useMapMeasurement(mapInstance, toolMode, routePropertiesOpen, projectGeneration)
 
   useMapPointLayers({
     map: mapInstance,

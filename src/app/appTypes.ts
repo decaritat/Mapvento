@@ -1,4 +1,4 @@
-export type ToolMode = 'pan' | 'route' | 'point'
+export type ToolMode = 'pan' | 'route' | 'point' | 'measure'
 
 export type ErrorBanner = {
   title: string

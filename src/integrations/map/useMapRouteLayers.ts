@@ -54,7 +54,7 @@ export function useMapRouteLayers({
       }).addTo(map)
       const line = L.polyline(coordinates, {
         color: active ? route.color ?? DEFAULT_ROUTE_COLOR : '#78909c',
-        interactive: active,
+        interactive: active && toolMode !== 'measure',
         lineCap: 'round',
         lineJoin: 'round',
         opacity: active ? 0.95 : 0.6,

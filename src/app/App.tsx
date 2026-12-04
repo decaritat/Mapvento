@@ -114,6 +114,7 @@ function App() {
     projectDraftRef.current = { editingProjectName, projectNameDraft, projectDescriptionDraft }
   }, [editingProjectName, projectNameDraft, projectDescriptionDraft])
   const [toolMode, setToolMode] = useState<ToolMode>('route')
+  const [projectGeneration, setProjectGeneration] = useState(0)
   const [routeCreationDialogOpen, setRouteCreationDialogOpen] = useState(false)
   const [routeCreationMode, setRouteCreationMode] = useState<'new' | 'gpx'>('new')
   const [imageExportRoute, setImageExportRoute] = useState<Route | null>(null)
@@ -264,7 +265,9 @@ function App() {
         ? 'Karte verschieben; Routen und Punkte bleiben unverändert.'
         : mode === 'route'
           ? 'Klicke auf die Karte, um einen Routenpunkt zu setzen.'
-          : 'Klicke auf die Karte, um einen Punkt oder POI zu setzen.',
+          : mode === 'point'
+            ? 'Klicke auf die Karte, um einen Punkt oder POI zu setzen.'
+            : 'Klicke auf die Karte, um zwei Punkte zu messen.',
     )
   }
 
@@ -371,7 +374,7 @@ function App() {
     searchPlaces,
   } = placeSearch
   const {   mapContainer, map: leafletMap, focusRouteOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom, osmPlaces } = useLeafletMap({
-    project, setProject, activeRoute, layerId, mapLayerRetry, toolMode, routePropertiesOpen,
+    project, setProject, activeRoute, layerId, mapLayerRetry, toolMode, routePropertiesOpen, projectGeneration,
     start: initial.settings.start, units: settings.units, placesDiagnostics: settings.developer.placesDiagnostics,
     mapHoveredPoint: hoveredProfilePoint, selectedNode, contextMenu, setSelectedNode, setContextMenu,
     setErrorBanner, setNotice, setCacheWarning, setSearchMessage, openPointEditor, updateNode, insertNodeAtCoordinate,
@@ -518,6 +521,7 @@ function App() {
     importProject,
   } = useProjectFiles({
     project, activeRoute, setProject, setLayerId, setNotice, reportProblem,
+    onProjectReplaced: () => setProjectGeneration((generation) => generation + 1),
   })
 
   function projectWithDraft() {

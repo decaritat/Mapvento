@@ -9,7 +9,7 @@ import { PlacesControl } from './PlacesControl'
 import type { PlacesControlState } from '../../features/osm-places/useOsmPlaces'
 import type { Place } from '../../features/osm-places/places'
 
-type MapToolIconName = 'search' | 'pan' | 'route' | 'point' | 'focus'
+type MapToolIconName = 'search' | 'pan' | 'route' | 'point' | 'measure' | 'focus'
 function MapToolIcon({ name }: { name: MapToolIconName }) {
   if (name === 'search') {
     return (
@@ -43,6 +43,14 @@ function MapToolIcon({ name }: { name: MapToolIconName }) {
       <svg viewBox="0 0 20 20" className="map-tool-icon" aria-hidden="true">
         <path d="M10 18s6-5.7 6-10a6 6 0 1 0-12 0c0 4.3 6 10 6 10Z" />
         <path d="M10 5.5v5M7.5 8h5" />
+      </svg>
+    )
+  }
+
+  if (name === 'measure') {
+    return (
+      <svg viewBox="0 0 20 20" className="map-tool-icon" aria-hidden="true">
+        <path d="M3 13 13 3l4 4L7 17 3 13ZM9 7l2 2M7 9l2 2M5 11l2 2" />
       </svg>
     )
   }
@@ -261,6 +269,18 @@ export function MapToolbar({ searchOpen, routePropertiesOpen, closeSearch, setSe
                 title="Punkt / POI setzen"
               >
                 <MapToolIcon name="point" />
+              </button>
+              <button
+                type="button"
+                className={`map-tool-button ${toolMode === 'measure' ? 'active' : ''}`}
+                disabled={routePropertiesOpen}
+                onClick={() => activateToolMode('measure')}
+                aria-label="Entfernung messen"
+                aria-pressed={toolMode === 'measure'}
+                data-tooltip="Entfernung messen"
+                title="Entfernung messen"
+              >
+                <MapToolIcon name="measure" />
               </button>
               <button
                 type="button"

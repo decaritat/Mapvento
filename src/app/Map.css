@@ -31,8 +31,113 @@
   cursor: default;
 }
 
-.map-canvas.map-mode-point .leaflet-container {
+.map-canvas.map-mode-point .leaflet-container,
+.map-canvas.map-mode-measure .leaflet-container {
   cursor: crosshair;
+}
+
+.measurement-label-wrapper {
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.measurement-compass-wrapper {
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.measurement-compass {
+  overflow: visible;
+}
+
+.measurement-compass-face {
+  fill: rgba(255, 255, 255, 0.25);
+  stroke: #202c38;
+  stroke-width: 1.5;
+}
+
+.measurement-compass-ticks {
+  fill: none;
+  stroke: #202c38;
+  stroke-width: 1;
+}
+
+.measurement-compass-arc-halo,
+.measurement-compass-arc,
+.measurement-compass-direction {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.measurement-compass-arc-halo {
+  stroke: #fff;
+  stroke-width: 6;
+}
+
+.measurement-compass-arc,
+.measurement-compass-direction {
+  stroke: #1264a3;
+  stroke-width: 3;
+}
+
+.measurement-compass-direction {
+  stroke-width: 2;
+}
+
+.measurement-compass text {
+  fill: #202c38;
+  stroke: #fff;
+  stroke-width: 3;
+  paint-order: stroke;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.measurement-pills {
+  display: flex;
+  width: max-content;
+  gap: 4px;
+  transform: translate(-50%, -145%);
+}
+
+.measurement-pills > span {
+  padding: 3px 7px;
+  border: 1px solid #202c38;
+  border-radius: 999px;
+  color: #111820;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.measurement-crosshair {
+  position: absolute;
+  z-index: 650;
+  top: 50%;
+  left: 50%;
+  display: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #202c38;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.measurement-crosshair.visible {
+  display: block;
+}
+
+.measurement-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .leaflet-control-zoom {
