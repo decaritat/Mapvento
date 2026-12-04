@@ -134,7 +134,7 @@ export function useMapEditingInteractions({
         openPointEditor(point, true, event.originalEvent.clientX, event.originalEvent.clientY)
         return
       }
-      if (toolMode === 'pan') return
+      if (toolMode === 'pan' || toolMode === 'measure') return
       if (!activeRoute || !activeRoute.editable) {
         setNotice('Diese Route ist schreibgeschützt.')
         return

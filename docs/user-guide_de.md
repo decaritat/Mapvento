@@ -2,10 +2,10 @@
 
 Mapvento ist ein Routenplaner für Wander- und Radtouren. Mit dieser Anleitung
 lernst du die wichtigsten Arbeitsabläufe, Kartenwerkzeuge und Einstellungen
-kennen. Die Screenshots zeigen eine Beispielroute; die angezeigten Werte und
-Karteninhalte sind keine Tourenempfehlung. Die UI-Screenshots stammen aus der
-Browseransicht unter Linux; native Dateidialoge können je Plattform anders
-aussehen.
+kennen. Die Screenshots zeigen eine Beispielroute und eine Beispielmessung;
+die angezeigten Werte und Karteninhalte sind keine Tourenempfehlung. Die
+UI-Screenshots stammen aus der Browseransicht unter Linux; native Dateidialoge
+können je Plattform anders aussehen.
 
 ## Installation und Start
 
@@ -90,6 +90,7 @@ Die senkrechte Werkzeugleiste am Kartenrand bietet:
 | **Karte verschieben** | Verschiebt die Karte, ohne Route oder Punkte zu bearbeiten. |
 | **Routenbearbeitung** | Fügt Routenpunkte hinzu und ermöglicht die Routenbearbeitung. |
 | **Punkt / POI setzen** | Erstellt einen eigenen Punkt von Interesse auf der Karte. |
+| **Entfernung messen** | Misst Entfernung und Richtung zwischen zwei Kartenpunkten. |
 | **Route fokussieren** | Passt die aktive Route vollständig in den Kartenausschnitt ein. |
 
 Die Basiskarten sind **OpenStreetMap Carto** und **OpenTopoMap**. Als
@@ -99,6 +100,26 @@ Kartenlayer und Ebenen werden mit dem Projekt gespeichert; für den Start
 kannst du sie zusätzlich in den Einstellungen festlegen.
 Der Maßstab steht unten links. Die Karte ist nach Norden ausgerichtet und
 kann derzeit nicht gedreht werden; ein Nordpfeil wird auf ihr nicht angezeigt.
+
+### Entfernung messen
+
+Aktiviere das Lineal und klicke auf den Startpunkt. Bereits beim Bewegen der
+Maus erscheinen die Verbindung, die Entfernung und der Azimut. Der zweite Klick
+fixiert den Endpunkt; ein weiterer Klick beginnt eine neue Messung. Der Azimut
+wird von Norden im Uhrzeigersinn gemessen. Ein Kompass am Startpunkt
+veranschaulicht den Winkel; sein blauer Bogen reicht von Norden bis zur
+gemessenen Richtung. Die Entfernung folgt dem kürzesten
+Weg auf einem Kugelmodell und kann von einer Ellipsoidberechnung abweichen.
+Bei gleichen oder genau gegenüberliegenden Punkten ist der Azimut nicht
+eindeutig und wird als „–“ angezeigt.
+
+![Beispielmessung mit Entfernung, Azimut und Kompass am Startpunkt in der Browseransicht unter Linux](images/mapvento-measurement_de.png)
+
+Mit der Tastatur die Karte fokussieren und mit den Pfeiltasten verschieben;
+die Zielmarkierung zeigt auf die Kartenmitte. Enter setzt die Messpunkte.
+Escape löscht die Messung, lässt das Lineal aber aktiv. Ein anderes Werkzeug
+oder ein Projektwechsel entfernt die Messung ebenfalls. Sie wird nicht
+gespeichert und verändert weder Routen noch Punkte.
 
 ### Orte und POIs
 

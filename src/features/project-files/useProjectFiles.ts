@@ -11,13 +11,14 @@ function isAclDenied(error: unknown) {
 
 const unavailableFileDialog = 'Dateidialog in dieser Umgebung nicht verfügbar. Bitte Mapvento als Desktop-App oder in einem externen Browser öffnen.'
 
-export function useProjectFiles({ project, activeRoute, setProject, setLayerId, setNotice, reportProblem }: {
+export function useProjectFiles({ project, activeRoute, setProject, setLayerId, setNotice, reportProblem, onProjectReplaced }: {
   project: ProjectFile
   activeRoute: Route | undefined
   setProject: Dispatch<SetStateAction<ProjectFile>>
   setLayerId: Dispatch<SetStateAction<string>>
   setNotice: Dispatch<SetStateAction<string>>
   reportProblem: (message: string) => void
+  onProjectReplaced?: () => void
 }) {
   const savedProject = useRef(JSON.stringify(project))
   const currentProject = useRef(project)
@@ -164,6 +165,7 @@ export function useProjectFiles({ project, activeRoute, setProject, setLayerId, 
     openRequest.current += 1
     savedProject.current = JSON.stringify(next)
     setProject(next)
+    onProjectReplaced?.()
     setLayerId(next.mapLayerId)
     setNotice('Neues Projekt geöffnet.')
     return true
@@ -215,6 +217,7 @@ export function useProjectFiles({ project, activeRoute, setProject, setLayerId, 
       projectFile.current = file
       savedProject.current = JSON.stringify(normalizedProject)
       setProject(normalizedProject)
+      onProjectReplaced?.()
       setLayerId(mapLayerId)
       if (warning) reportProblem(`Projekt geöffnet. ${warning} Bitte die Kartenauswahl prüfen.`)
       else setNotice('Projekt geöffnet.')

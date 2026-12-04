@@ -59,6 +59,13 @@ On the working map, inactive routes and their editable waypoints remain visible
 but do not intercept pointer or keyboard interactions. Routes are selected in
 the sidebar; the active route retains its normal map editing interactions.
 
+The map measurement tool keeps its two points and preview in the Leaflet
+integration, outside the project data. It calculates distance and initial
+azimuth on a sphere with the same radius as route distances, and displays a
+sampled great-circle arc and a start-point compass illustrating the azimuth.
+Measurements are cleared when the tool or project changes or when Escape is
+pressed.
+
 Elevation calculations use route-provided values when they match the displayed
 geometry. Otherwise, the default elevation provider supplies synthetic values;
 there is currently no DEM-backed elevation service. Route metrics and profile

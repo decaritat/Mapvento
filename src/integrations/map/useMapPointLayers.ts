@@ -69,8 +69,8 @@ export function useMapPointLayers({
             toolMode === 'route' &&
             route.editable &&
             active,
-          interactive: active,
-          keyboard: active,
+          interactive: active && toolMode !== 'measure',
+          keyboard: active && toolMode !== 'measure',
           icon: L.divIcon({
             className: `route-node-wrapper ${active ? 'active' : ''}`,
             html: `<span class="route-node ${positionClass}"><span class="route-node-symbol"></span><span class="route-node-number">${index + 1}</span></span>`,
@@ -153,6 +153,8 @@ export function useMapPointLayers({
       const icon = getPoiIcon(point.icon)
       const label = escapeXml(point.name.trim() || 'POI')
       const marker = L.marker([point.coordinate[1], point.coordinate[0]], {
+        interactive: toolMode !== 'measure',
+        keyboard: toolMode !== 'measure',
         icon: L.divIcon({
           className: 'point-marker-wrapper',
           html: `<span class="point-marker"><span class="point-marker-badge"><span class="point-marker-symbol">${poiIconSvg(

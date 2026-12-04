@@ -77,7 +77,7 @@ function viewportForMap(map: L.Map, sequence: number): Viewport {
   }
 }
 
-export function useOsmPlaces(map: L.Map | null, diagnosticsEnabled = false, onPlaceSelected: () => void = noop): PlacesControlState {
+export function useOsmPlaces(map: L.Map | null, diagnosticsEnabled = false, onPlaceSelected: () => void = noop, interactive = true): PlacesControlState {
   const [selectedKinds, setSelectedKinds] = useState<PlaceKindId[]>([])
   const [activeKinds, setActiveKinds] = useState<PlaceKindId[]>([])
   const [viewport, setViewport] = useState<Viewport | null>(null)
@@ -205,7 +205,7 @@ export function useOsmPlaces(map: L.Map | null, diagnosticsEnabled = false, onPl
       const icon = getPoiIcon(kind.icon)
       const title = place.tags.name ? `${icon.label}: ${place.tags.name}` : icon.label
       const marker = L.marker([place.latitude, longitude], {
-        title, alt: title, keyboard: true,
+        title, alt: title, keyboard: interactive, interactive,
         icon: L.divIcon({
           className: 'osm-place-marker-wrapper',
           html: `<span class="osm-place-marker">${poiIconSvg(icon)}</span>`,
@@ -246,7 +246,7 @@ export function useOsmPlaces(map: L.Map | null, diagnosticsEnabled = false, onPl
     return () => {
       markers.remove()
     }
-  }, [map, activeKinds, viewport, entries, onPlaceSelected])
+  }, [map, activeKinds, viewport, entries, onPlaceSelected, interactive])
 
   const toggleKind = useCallback((kind: PlaceKindId, selected: boolean) => {
     if (!selected) {
