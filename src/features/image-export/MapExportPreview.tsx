@@ -13,6 +13,8 @@ import { formatNumber } from '../../domain/numberFormat'
 import { escapeXml } from '../../domain/xml'
 import { createNorthArrowSvg } from '../../integrations/map/northArrow'
 import { getPoiIcon, poiIconSvg } from '../../integrations/map/poiIcons'
+import { createPoiMarkerIcon, watchPoiMarkerLayout, type PoiMarkerEntry } from '../../integrations/map/poiMarkerLayout'
+import type { PoiPlacement } from '../../integrations/map/poiCollisionLayout'
 import { PLACE_KINDS, placeKind, type Place, type PlaceKindId } from '../osm-places/places'
 import { layers, overlayLayers } from '../../domain/mapLayers'
 import { projectExportCoordinate, routeExportExtent } from './exportLayout'
@@ -112,6 +114,7 @@ export const MapExportPreview = forwardRef<MapExportPreviewHandle, Props>(functi
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const vectorLayerRef = useRef<L.LayerGroup | null>(null)
+  const poiPlacementsRef = useRef(new Map<string, PoiPlacement>())
   const tileLayersRef = useRef<L.TileLayer[]>([])
   const loadingTilesRef = useRef<Set<L.TileLayer>>(new Set())
   const tileErrorsRef = useRef(0)
@@ -360,6 +363,7 @@ export const MapExportPreview = forwardRef<MapExportPreviewHandle, Props>(functi
     const vectorLayer = vectorLayerRef.current
     if (!map || !vectorLayer) return
     vectorLayer.clearLayers()
+    const poiMarkers: PoiMarkerEntry[] = []
 
     const addRoute = (shownRoute: Route, active: boolean) => {
       const coordinates = getDisplayedRouteCoordinates(shownRoute)
@@ -417,19 +421,13 @@ export const MapExportPreview = forwardRef<MapExportPreviewHandle, Props>(functi
 
     if (overlays.projectPois) {
       for (const point of project.points) {
-        if (point.source !== 'poi' || !map.getBounds().contains(toLatLng(point.coordinate))) continue
-        const icon = getPoiIcon(point.icon)
-        const label = escapeXml(point.name.trim() || 'POI')
-        L.marker(toLatLng(point.coordinate), {
-          icon: L.divIcon({
-            className: 'point-marker-wrapper',
-            html: `<span class="point-marker"><span class="point-marker-badge"><span class="point-marker-symbol">${poiIconSvg(icon)}</span></span><span class="point-marker-label">${label}</span></span>`,
-            iconSize: [28, 36],
-            iconAnchor: [14, 36],
-          }),
+        if (point.source !== 'poi') continue
+        const marker = L.marker(toLatLng(point.coordinate), {
+          icon: createPoiMarkerIcon(point),
           interactive: false,
           keyboard: false,
         }).addTo(vectorLayer)
+        poiMarkers.push({ point, marker })
       }
     }
 
@@ -476,6 +474,23 @@ export const MapExportPreview = forwardRef<MapExportPreviewHandle, Props>(functi
         }
       }
     }
+
+    return watchPoiMarkerLayout(
+      map,
+      poiMarkers,
+      [
+        ...(overlays.otherRoutes
+          ? project.routes
+            .filter((shownRoute) => shownRoute.id !== route.id)
+            .map((shownRoute) => ({
+              coordinates: getDisplayedRouteCoordinates(shownRoute),
+              width: 6,
+            }))
+          : []),
+        { coordinates: getDisplayedRouteCoordinates(route), width: 7 },
+      ],
+      poiPlacementsRef.current,
+    )
   }, [mode, overlays, places, project, route, units])
 
   const sourceSize = sourceMap?.getSize()

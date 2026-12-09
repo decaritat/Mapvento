@@ -10,6 +10,8 @@ once released versions are maintained.
 
 ### Added
 
+- Automatically orient POI markers and labels to reduce overlap with visible
+  routes and other POIs on the map and in image exports.
 - Show observation towers and castles among OpenStreetMap places.
 - Measure great-circle distance and azimuth directly on the map, with a compass at the start point.
 

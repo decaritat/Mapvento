@@ -1160,6 +1160,18 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
+.point-marker-artwork {
+  position: absolute;
+  inset: 0;
+  transform-origin: 14px 36px;
+}
+
+.point-marker-artwork .point-marker-badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
 .point-marker-badge::after,
 .point-marker-badge::before {
   position: absolute;
@@ -1190,12 +1202,12 @@
   width: 18px;
   height: 18px;
   place-items: center;
+  transform: rotate(var(--poi-icon-counter-rotation, 0deg));
 }
 
 .point-marker-label {
   position: absolute;
   top: 2px;
-  left: 34px;
   max-width: 210px;
   overflow: hidden;
   padding: 4px 7px;
@@ -1209,6 +1221,31 @@
   line-height: 1.15;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.point-marker-label.label-right {
+  top: var(--poi-label-center-y);
+  left: var(--poi-label-right);
+  transform: translateY(-50%);
+}
+
+.point-marker-label.label-left {
+  top: var(--poi-label-center-y);
+  right: var(--poi-label-left);
+  transform: translateY(-50%);
+}
+
+.point-marker-label.label-top {
+  top: auto;
+  bottom: var(--poi-label-top);
+  left: var(--poi-label-center-x);
+  transform: translateX(-50%);
+}
+
+.point-marker-label.label-bottom {
+  top: var(--poi-label-bottom);
+  left: var(--poi-label-center-x);
+  transform: translateX(-50%);
 }
 
 .poi-icon-graphic {

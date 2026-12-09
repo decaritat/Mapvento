@@ -149,6 +149,11 @@ Wasser, Unterkunft, Info, Essen und Trinken, Service, Transport und Hilfe,
 darunter zum Beispiel Quellen, Aussichtspunkte, Restaurants, Bahnhöfe,
 Apotheken und Erste Hilfe. GPX-Wegpunkte sind schreibgeschützt.
 
+Wenn ein POI-Symbol oder sein Name bei der aktuellen Zoomstufe eine sichtbare
+Route oder einen anderen POI überdeckt, richtet Mapvento Symbol und Namen
+automatisch neu aus. Der gespeicherte POI-Ort bleibt unverändert. Sobald keine
+Überdeckung mehr besteht, wird die normale Ausrichtung wiederhergestellt.
+
 ## Route analysieren und GPX verwenden
 
 Die kompakte Anzeige unter der Karte enthält Distanz, Dauer, Aufstieg, Abstieg

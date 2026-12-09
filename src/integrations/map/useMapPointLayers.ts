@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import type { MutableRefObject } from 'react'
 import type { NodeContextMenu, NodeSelection, ToolMode } from '../../app/appTypes'
-import { escapeXml } from '../../domain/xml'
 import { projectCoordinate } from '../../domain/mapCoordinates'
-import { getPoiIcon, poiIconSvg } from './poiIcons'
-import type { Coordinate, MapPoint, ProjectFile } from '../../domain/routeModel'
+import { getDisplayedRouteCoordinates, type Coordinate, type MapPoint, type ProjectFile } from '../../domain/routeModel'
+import { createPoiMarkerIcon, watchPoiMarkerLayout, type PoiMarkerEntry } from './poiMarkerLayout'
+import { getPoiIcon } from './poiIcons'
+import type { PoiPlacement } from './poiCollisionLayout'
 
 type Props = {
   map: L.Map | null
@@ -46,10 +47,12 @@ export function useMapPointLayers({
 }: Props) {
   const markersRef = useRef<L.Layer[]>([])
   const routeNodeMarkersRef = useRef(new Map<string, { marker: L.Marker; routeId: string; nodeId: string }>())
+  const poiPlacementsRef = useRef(new Map<string, PoiPlacement>())
 
   useEffect(() => {
     if (!map) return
     const routeNodeMarkers = routeNodeMarkersRef.current
+    const poiMarkers: PoiMarkerEntry[] = []
     markersRef.current.forEach((marker) => marker.removeFrom(map))
     markersRef.current = []
     routeNodeMarkers.clear()
@@ -151,19 +154,12 @@ export function useMapPointLayers({
     })
     project.points.forEach((point) => {
       const icon = getPoiIcon(point.icon)
-      const label = escapeXml(point.name.trim() || 'POI')
       const marker = L.marker([point.coordinate[1], point.coordinate[0]], {
         interactive: toolMode !== 'measure',
         keyboard: toolMode !== 'measure',
-        icon: L.divIcon({
-          className: 'point-marker-wrapper',
-          html: `<span class="point-marker"><span class="point-marker-badge"><span class="point-marker-symbol">${poiIconSvg(
-            icon,
-          )}</span></span><span class="point-marker-label">${label}</span></span>`,
-          iconSize: [28, 36],
-          iconAnchor: [14, 36],
-        }),
+        icon: createPoiMarkerIcon(point),
       }).addTo(map)
+      poiMarkers.push({ point, marker })
       marker.on('click', (event: L.LeafletMouseEvent) => {
         if (routePropertiesOpen) return
         event.originalEvent.stopPropagation()
@@ -176,7 +172,17 @@ export function useMapPointLayers({
       })
       markersRef.current.push(marker)
     })
+    const stopWatchingPoiLayout = watchPoiMarkerLayout(
+      map,
+      poiMarkers,
+      project.routes.map((route) => ({
+        coordinates: getDisplayedRouteCoordinates(route),
+        width: route.id === project.activeRouteId ? 6 : 5,
+      })),
+      poiPlacementsRef.current,
+    )
     return () => {
+      stopWatchingPoiLayout()
       markerDragCleanups.forEach((cleanup) => cleanup())
       markersRef.current.forEach((marker) => marker.removeFrom(map))
       markersRef.current = []
