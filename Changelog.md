@@ -10,6 +10,7 @@ once released versions are maintained.
 
 ### Added
 
+- Show observation towers and castles among OpenStreetMap places.
 - Measure great-circle distance and azimuth directly on the map, with a compass at the start point.
 
 ## [0.3.1] - 2026-12-03

@@ -51,6 +51,8 @@ export const PLACE_KINDS = [
   { id: 'picnic', label: 'Picknickplätze', category: 'lodging', key: 'tourism', value: 'picnic_site', icon: POI_ICON_IDS.picnic },
   { id: 'summit', label: 'Gipfel', category: 'info', key: 'natural', value: 'peak', icon: POI_ICON_IDS.summit },
   { id: 'viewpoint', label: 'Aussichtspunkte', category: 'info', key: 'tourism', value: 'viewpoint', icon: POI_ICON_IDS.viewpoint },
+  { id: 'observation-tower', label: 'Aussichtstürme', category: 'info', key: 'man_made', value: 'tower', additionalTags: [{ key: 'tower:type', value: 'observation' }], icon: POI_ICON_IDS.observationTower },
+  { id: 'castle', label: 'Burgen', category: 'info', key: 'historic', value: 'castle', icon: POI_ICON_IDS.castle },
   { id: 'attraction', label: 'Sehenswürdigkeiten', category: 'info', key: 'tourism', value: 'attraction', icon: POI_ICON_IDS.attraction },
   { id: 'museum', label: 'Museen', category: 'info', key: 'tourism', value: 'museum', icon: POI_ICON_IDS.museum },
   { id: 'restaurant', label: 'Restaurants', category: 'food', key: 'amenity', value: 'restaurant', icon: POI_ICON_IDS.restaurant },
@@ -66,12 +68,16 @@ export const PLACE_KINDS = [
   { id: 'bus-stop', label: 'Bushaltestellen', category: 'transport', key: 'highway', value: 'bus_stop', icon: POI_ICON_IDS.bus },
   { id: 'bus-station', label: 'Busbahnhöfe', category: 'transport', key: 'amenity', value: 'bus_station', icon: POI_ICON_IDS.bus },
   { id: 'ferry', label: 'Fähranleger', category: 'transport', key: 'amenity', value: 'ferry_terminal', icon: POI_ICON_IDS.ferry },
-] as const satisfies readonly { id: string; label: string; category: PlaceCategory; key: string; value: string; additionalValues?: readonly string[]; icon: PoiIconId }[]
+] as const satisfies readonly { id: string; label: string; category: PlaceCategory; key: string; value: string; additionalValues?: readonly string[]; additionalTags?: readonly { key: string; value: string }[]; icon: PoiIconId }[]
 
 export type PlaceKindId = typeof PLACE_KINDS[number]['id']
 
 function kindValues(kind: typeof PLACE_KINDS[number]): readonly string[] {
   return 'additionalValues' in kind ? [kind.value, ...kind.additionalValues] : [kind.value]
+}
+
+function kindAdditionalTags(kind: typeof PLACE_KINDS[number]): readonly { key: string; value: string }[] {
+  return 'additionalTags' in kind ? kind.additionalTags : []
 }
 
 function isClosed(place: Place): boolean {
@@ -82,6 +88,8 @@ function isClosed(place: Place): boolean {
 export function placeKind(place: Place, kinds: readonly PlaceKindId[]): typeof PLACE_KINDS[number] | undefined {
   if (isClosed(place)) return undefined
   return PLACE_KINDS.find((kind) => kinds.includes(kind.id) && kindValues(kind).includes(place.tags[kind.key]) &&
+    kindAdditionalTags(kind).every(({ key, value }) => place.tags[key] === value &&
+      !Object.hasOwn(place.tags, `disused:${key}`) && !Object.hasOwn(place.tags, `abandoned:${key}`)) &&
     !Object.hasOwn(place.tags, `disused:${kind.key}`) && !Object.hasOwn(place.tags, `abandoned:${kind.key}`))
 }
 
@@ -123,8 +131,10 @@ export function buildPlacesQuery(bounds: Bounds, kinds: readonly PlaceKindId[]):
   }
   const bbox = `${bounds.south},${bounds.west},${bounds.north},${bounds.east}`
   const selectors = PLACE_KINDS.filter((kind) => kinds.includes(kind.id))
-    .flatMap((kind) => kindValues(kind).map((value) =>
-      `nwr["${kind.key}"="${value}"]["shelter_type"!="public_transport"](${bbox});`)).join('')
+    .flatMap((kind) => kindValues(kind).map((value) => {
+      const additionalTags = kindAdditionalTags(kind).map(({ key, value: tagValue }) => `["${key}"="${tagValue}"]`).join('')
+      return `nwr["${kind.key}"="${value}"]${additionalTags}["shelter_type"!="public_transport"](${bbox});`
+    })).join('')
   return `[out:json][timeout:25];(${selectors});out center;`
 }
 
