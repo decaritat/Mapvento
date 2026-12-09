@@ -59,6 +59,14 @@ On the working map, inactive routes and their editable waypoints remain visible
 but do not intercept pointer or keyboard interactions. Routes are selected in
 the sidebar; the active route retains its normal map editing interactions.
 
+Project point markers use their displayed screen-space geometry to choose among
+four marker rotations and four label sides when they overlap a visible route or
+another point marker. The pictogram inside a rotated marker remains upright, and
+the label stays outside the marker silhouette. Route overlap is minimized
+before point-to-point overlap; point coordinates and project data are
+unchanged. The layout is recalculated on zoom, movement, and resize, and returns
+to the default when no collision remains.
+
 The map measurement tool keeps its two points and preview in the Leaflet
 integration, outside the project data. It calculates distance and initial
 azimuth on a sphere with the same radius as route distances, and displays a
@@ -101,6 +109,9 @@ preview supports the current map extent and a route-fit extent without changing
 the working map. It reuses the configured base layer and map overlays, and
 renders the focused route, selected project POIs, already-loaded visible OSM
 places, route markers, and distance markers according to the export options.
+POI placement uses the same screen-space collision layout as the working map,
+calculated for the preview's own zoom and dimensions; the image capture uses
+that preview.
 Attribution for active map layers and visible place data remains on the image.
 The non-rotatable working map has a scale at the bottom left and no north
 arrow. The export can independently show a compass-style north arrow at the
