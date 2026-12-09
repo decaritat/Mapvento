@@ -129,7 +129,8 @@ Ortstypen filtern und Kategorien gesammelt ein- oder ausschalten:
 - **Wasser:** Wasserquellen, Trinkwasser
 - **Unterkunft:** Schutzhütten, Campingplätze, Berghütten, Wildnishütten,
   Picknickplätze
-- **Info:** Gipfel, Aussichtspunkte, Sehenswürdigkeiten, Museen
+- **Info:** Gipfel, Aussichtspunkte, Aussichtstürme, Burgen, Sehenswürdigkeiten,
+  Museen
 - **Essen und Trinken:** Restaurants, Cafés, Supermärkte, Bäckereien,
   Metzgereien
 - **Service:** Toiletten, Duschen, Geldautomaten, Parkplätze

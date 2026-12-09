@@ -34,6 +34,22 @@ describe('OSM places provider', () => {
     }
   })
 
+  it('requires both observation-tower tags and classifies castles with their Info icons', () => {
+    const bounds = { south: 50, west: 8, north: 51, east: 9 }
+    const query = buildPlacesQuery(bounds, ['observation-tower', 'castle'])
+    expect(query).toContain('nwr["man_made"="tower"]["tower:type"="observation"]["shelter_type"!="public_transport"](50,8,51,9)')
+    expect(query).toContain('nwr["historic"="castle"]["shelter_type"!="public_transport"](50,8,51,9)')
+
+    const tower = { type: 'node' as const, id: 1, latitude: 50, longitude: 8, tags: { man_made: 'tower', 'tower:type': 'observation' } }
+    const towerWithoutType = { ...tower, tags: { man_made: 'tower' } }
+    const otherTower = { ...tower, tags: { man_made: 'tower', 'tower:type': 'communication' } }
+    const castle = { type: 'relation' as const, id: 2, latitude: 50, longitude: 8, tags: { historic: 'castle' } }
+    expect(placeKind(tower, ['observation-tower'])).toMatchObject({ id: 'observation-tower', category: 'info', icon: 'observation-tower' })
+    expect(placeKind(towerWithoutType, ['observation-tower'])).toBeUndefined()
+    expect(placeKind(otherTower, ['observation-tower'])).toBeUndefined()
+    expect(placeKind(castle, ['castle'])).toMatchObject({ id: 'castle', category: 'info', icon: 'castle' })
+  })
+
   it('preserves tags and object identity while excluding explicitly inaccessible places', () => {
     const places = parsePlaces({ elements: [
       { type: 'node', id: 1, lat: 50, lon: 8, tags: { natural: 'spring', name: 'Quelle', access: 'yes' } },
