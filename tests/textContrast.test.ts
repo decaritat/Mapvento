@@ -56,6 +56,15 @@ function contrast(a: Color, b: Color): number {
 }
 
 describe('text contrast on actual surfaces', () => {
+  it('matches project POI and OSM marker backgrounds to distance markers', () => {
+    const distanceMarkerBackground = declaration(map, '.distance-marker-label', 'background')
+    expect(distanceMarkerBackground).toBe('rgba(255, 255, 255, 0.8)')
+    expect(declaration(map, '.osm-place-marker', 'background')).toBe(distanceMarkerBackground)
+    expect(declaration(map, '.point-marker-badge', 'background')).toBe(distanceMarkerBackground)
+    expect(declaration(map, '.point-marker-label', 'background')).toBe(distanceMarkerBackground)
+    expect(map).toContain(`border-top: 5px solid ${distanceMarkerBackground};`)
+  })
+
   it('keeps action text legible in default, hover and pressed states', () => {
     const token = (name: string) => color(declaration(base, ':root', name))
     for (const surface of ['--action-primary', '--action-primary-hover', '--action-primary-active']) {
