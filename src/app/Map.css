@@ -299,7 +299,7 @@
   border: 1px solid rgba(17, 24, 32, 0.72);
   border-radius: 999px;
   color: #111820;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.8);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
   font-size: 10px;
   font-weight: 650;
@@ -463,7 +463,7 @@
   border: 1px solid #222;
   border-radius: 50%;
   color: #111;
-  background: white;
+  background: rgba(255, 255, 255, 0.8);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
@@ -1156,7 +1156,7 @@
   border: 2px solid #111820;
   border-radius: 6px;
   color: #111820;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.8);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
@@ -1194,7 +1194,7 @@
   bottom: -5px;
   border-right: 4px solid transparent;
   border-left: 4px solid transparent;
-  border-top: 5px solid #ffffff;
+  border-top: 5px solid rgba(255, 255, 255, 0.8);
 }
 
 .point-marker-symbol {
@@ -1214,7 +1214,7 @@
   border: 1px solid rgba(17, 24, 32, 0.8);
   border-radius: 5px;
   color: #111820;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.8);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
   font-size: 11px;
   font-weight: 650;
