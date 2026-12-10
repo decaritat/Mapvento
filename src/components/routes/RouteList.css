@@ -55,6 +55,8 @@
 }
 
 .workspace.sidebar-collapsed .route-card {
+  flex-direction: column;
+  align-items: stretch;
   gap: 3px;
   padding: 3px 4px;
 }
@@ -89,12 +91,16 @@
 }
 
 .workspace.sidebar-collapsed .route-card-actions {
+  position: static;
+  justify-content: flex-end;
+  order: -1;
   gap: 0;
 }
 
-.workspace.sidebar-collapsed .route-menu-trigger {
-  width: 24px;
-  height: 28px;
+.workspace.sidebar-collapsed .route-menu-trigger,
+.workspace.sidebar-collapsed .route-action-button {
+  width: 20px;
+  height: 24px;
 }
 
 .route-details-tooltip {
@@ -159,7 +165,7 @@
   min-width: 0;
   flex: 1;
   gap: 11px;
-  padding: 5px 3px;
+  padding: 5px 80px 5px 3px;
   border: 0;
   color: inherit;
   background: transparent;
@@ -167,6 +173,7 @@
 }
 
 .route-card-main:focus-visible,
+.route-action-button:focus-visible,
 .route-menu-trigger:focus-visible,
 .route-menu-item:focus-visible,
 .project-name-edit:focus-visible,
@@ -241,8 +248,11 @@
 }
 
 .route-card-actions {
+  position: absolute;
+  top: 7px;
+  right: 7px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   flex: 0 0 auto;
   gap: 2px;
 }
@@ -251,7 +261,8 @@
   position: relative;
 }
 
-.route-menu-trigger {
+.route-menu-trigger,
+.route-action-button {
   display: grid;
   place-items: center;
   width: 26px;
@@ -265,6 +276,22 @@
   line-height: 1;
 }
 
+.route-action-button svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.route-action-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.route-action-button:not(:disabled):hover,
 .route-menu-trigger:hover,
 .route-menu-trigger[aria-expanded='true'] {
   color: var(--text);

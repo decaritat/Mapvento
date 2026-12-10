@@ -307,7 +307,7 @@ function App() {
 
   const updateNode = useCallback((routeId: string, nodeId: string, coordinate: Coordinate) => {
     const route = project.routes.find((item) => item.id === routeId)
-    if (toolMode !== 'route' || !route?.editable) {
+    if (toolMode !== 'route' || !route?.editable || route.visibility === 'hidden') {
       setNotice('Aktiviere die Routenbearbeitung, um Routenpunkte zu ändern.')
       return
     }
@@ -334,11 +334,11 @@ function App() {
 
   const insertNodeAtCoordinate = useCallback((routeId: string, coordinate: Coordinate, neighbors: [string, string]) => {
     const route = project.routes.find((item) => item.id === routeId)
-    if (toolMode !== 'route' || !route?.editable) return
+    if (toolMode !== 'route' || !route?.editable || route.visibility === 'hidden') return
     setProject((current) => ({
       ...current,
       routes: current.routes.map((route) => {
-        if (route.id !== routeId || !route.editable || current.activeRouteId !== routeId) return route
+        if (route.id !== routeId || !route.editable || route.visibility === 'hidden' || current.activeRouteId !== routeId) return route
         const insertIndex = route.nodes.findIndex((node, index) =>
           index > 0 && node.id === neighbors[1] && route.nodes[index - 1].id === neighbors[0],
         )
@@ -383,9 +383,22 @@ function App() {
     clearSearchLayerRef.current = clearSearchLayer
   }, [clearSearchLayer])
 
-  function focusRoute(route: Route) {
+  function selectRoute(route: Route) {
     setProject((current) => ({ ...current, activeRouteId: route.id }))
-    focusRouteOnMap(route)
+    if (route.id !== project.activeRouteId) {
+      setSelectedNode(null)
+      setContextMenu(null)
+    }
+  }
+
+  function cycleVisibility(route: Route) {
+    setProject((current) => ({
+      ...current,
+      routes: current.routes.map((item) => item.id !== route.id ? item : {
+        ...item,
+        visibility: item.visibility === 'hidden' ? 'visible' : item.visibility === 'muted' ? 'hidden' : 'muted',
+      }),
+    }))
   }
 
   function deleteNode() {
@@ -396,7 +409,7 @@ function App() {
 
   const removeNode = useCallback((routeId: string, nodeId: string) => {
     const route = project.routes.find((item) => item.id === routeId)
-    if (toolMode !== 'route' || !route?.editable) {
+    if (toolMode !== 'route' || !route?.editable || route.visibility === 'hidden') {
       setNotice('Aktiviere die Routenbearbeitung, um Routenpunkte zu löschen.')
       return
     }
@@ -624,7 +637,8 @@ function App() {
   }
 
   function showRouteProperties(route: Route) {
-    focusRoute(route)
+    selectRoute(route)
+    focusRouteOnMap(route)
     if (searchOpen) closeSearch()
     setContextMenu(null)
     const bounds = routeCardRefs.current.get(route.id)?.getBoundingClientRect()
@@ -932,7 +946,8 @@ function App() {
             openRouteMenu={openRouteMenu} setOpenRouteMenu={setOpenRouteMenu}
             routeMenuRef={routeMenuRef} routeMenuPopoverRef={routeMenuPopoverRef}
             routeMenuButtonRef={routeMenuButtonRef} routeCardRefs={routeCardRefs}
-            focusRoute={focusRoute} openRouteActions={openRouteActions}
+            selectRoute={selectRoute} focusRoute={focusRouteOnMap} cycleVisibility={cycleVisibility}
+            openRouteActions={openRouteActions}
             showRouteProperties={showRouteProperties}             exportRoute={exportRoute}
             openImageExport={setImageExportRoute} confirmDeleteRoute={confirmDeleteRoute} />
           {routeEditor &&
@@ -981,8 +996,8 @@ function App() {
               searchInput={searchInput} searchQuery={searchQuery} setSearchQuery={setSearchQuery}
               searchLoading={searchLoading} searchMessage={searchMessage} searchResults={searchResults}
               focusSearchResultOnMap={focusSearchResultOnMap} setSearchMessage={setSearchMessage}
-              toolMode={toolMode} activateToolMode={activateToolMode} activeRoute={activeRoute}
-              focusRoute={focusRoute} layerId={layerId} overlayIds={project.mapOverlayIds ?? []} osmPlaces={osmPlaces}
+              toolMode={toolMode} activateToolMode={activateToolMode}
+              layerId={layerId} overlayIds={project.mapOverlayIds ?? []} osmPlaces={osmPlaces}
               onCreatePoiFromOsm={createPoiFromOsm}
               changeLayer={(nextLayerId) => {
                 setLayerId(nextLayerId)
@@ -994,8 +1009,13 @@ function App() {
                   ? [...(current.mapOverlayIds ?? []).filter((item) => item !== id), id]
                   : (current.mapOverlayIds ?? []).filter((item) => item !== id),
               }))} />
-            {(notice || problems.length > 0) && (
+            {(notice || problems.length > 0 || (toolMode === 'route' && activeRoute?.visibility === 'hidden')) && (
               <div className="map-notice-stack">
+                {toolMode === 'route' && activeRoute?.visibility === 'hidden' && (
+                  <div className="map-notice" role="status">
+                    Die aktive Route ist ausgeblendet. Blende sie zur Bearbeitung wieder ein.
+                  </div>
+                )}
                 {problems.map((problem) => (
                   <div className="map-notice map-problem" role="alert" key={problem}>
                     <span>{problem}</span>

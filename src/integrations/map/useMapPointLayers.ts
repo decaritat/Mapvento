@@ -58,7 +58,7 @@ export function useMapPointLayers({
     routeNodeMarkers.clear()
     const markerDragCleanups: Array<() => void> = []
     project.routes.forEach((route) => {
-      if (!route.editable) return
+      if (!route.editable || route.visibility === 'hidden') return
       const active = route.id === project.activeRouteId
       route.nodes.forEach((node, index) => {
         const start = index === 0
@@ -66,6 +66,7 @@ export function useMapPointLayers({
         const positionClass = start ? 'start' : end ? 'end' : 'waypoint'
         const nodeKey = `${route.id}\u0000${node.id}`
         const marker = L.marker([node.coordinate[1], node.coordinate[0]], {
+          opacity: route.visibility === 'muted' ? 0.5 : 1,
           alt: `${start ? 'Start' : end ? 'Ziel' : `Zwischenpunkt ${index + 1}`}, Routenpunkt ${index + 1}`,
           draggable:
             !routePropertiesOpen &&
@@ -175,7 +176,7 @@ export function useMapPointLayers({
     const stopWatchingPoiLayout = watchPoiMarkerLayout(
       map,
       poiMarkers,
-      project.routes.map((route) => ({
+      project.routes.filter((route) => route.visibility !== 'hidden').map((route) => ({
         coordinates: getDisplayedRouteCoordinates(route),
         width: route.id === project.activeRouteId ? 6 : 5,
       })),

@@ -114,6 +114,13 @@ export function useMapEditingInteractions({
   }, [clearRouteNodeFocus, toolMode])
 
   useEffect(() => {
+    if (activeRoute?.visibility === 'hidden') {
+      clearRouteNodeFocus()
+      setContextMenu(null)
+    }
+  }, [activeRoute?.id, activeRoute?.visibility, clearRouteNodeFocus, setContextMenu])
+
+  useEffect(() => {
     if (!map) return
     const onClick = (event: L.LeafletMouseEvent) => {
       if (suppressNextRouteClickRef.current) {
@@ -135,6 +142,10 @@ export function useMapEditingInteractions({
         return
       }
       if (toolMode === 'pan' || toolMode === 'measure') return
+      if (activeRoute?.visibility === 'hidden') {
+        setNotice('Die aktive Route ist ausgeblendet. Blende sie zur Bearbeitung wieder ein.')
+        return
+      }
       if (!activeRoute || !activeRoute.editable) {
         setNotice('Diese Route ist schreibgeschützt.')
         return

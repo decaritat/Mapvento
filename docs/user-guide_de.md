@@ -30,6 +30,8 @@ Links findest du Projektname, Beschreibung und Routenliste. Rechts liegt die
 Karte mit ihren Werkzeugen. Unter der Karte zeigt das Höhenprofil die
 Statistiken der aktiven Route.
 
+Die Bildschirmfotos zeigen die Browseransicht unter Linux Mint.
+
 ![Mapvento mit einer berechneten Beispiel-Wanderroute und ihren Statistiken](images/mapvento-route-planning_de.png)
 
 ## Erste Route planen
@@ -60,8 +62,17 @@ Statistiken der aktiven Route.
 - **Abbrechen oder Auswahl aufheben:** **Esc** drücken.
 - **Karte verschieben:** Das Werkzeug **Karte verschieben** aktivieren. In
   diesem Modus verändern Kartenklicks weder Route noch Punkte.
-- **Route einpassen:** **Route fokussieren** wählen, um die aktive Route
-  vollständig auf der Karte anzuzeigen.
+- **Route auswählen:** Den Eintrag in der Routenliste anklicken. Die Karte
+  bleibt dabei an ihrer bisherigen Position.
+- **Route einpassen:** Das Zentrieren-Symbol oben rechts am Routeneintrag
+  wählen. Die Route wird eingepasst, ohne sie zu aktivieren oder einzublenden.
+- **Sichtbarkeit ändern:** Das Augen-Symbol am Routeneintrag schaltet zwischen
+  sichtbar, grau und unsichtbar um. Auch inaktive sichtbare Routen zeigen ihre
+  eigene Farbe. Bei Grau erscheinen Routenpunkte und
+  Abstandsmarker halbtransparent. Eine ausgeblendete aktive Route kann auf der
+  Karte erst nach dem Einblenden wieder bearbeitet werden. Eigene Projekt-POIs
+  bleiben unverändert. Die Einstellung wird im Projekt gespeichert und wirkt
+  sich nicht auf den Bildexport aus.
 
 Beim Ändern von Routenpunkten werden die betroffenen Segmente neu berechnet.
 Für die Berechnung wird eine Internetverbindung benötigt.
@@ -91,7 +102,6 @@ Die senkrechte Werkzeugleiste am Kartenrand bietet:
 | **Routenbearbeitung** | Fügt Routenpunkte hinzu und ermöglicht die Routenbearbeitung. |
 | **Punkt / POI setzen** | Erstellt einen eigenen Punkt von Interesse auf der Karte. |
 | **Entfernung messen** | Misst Entfernung und Richtung zwischen zwei Kartenpunkten. |
-| **Route fokussieren** | Passt die aktive Route vollständig in den Kartenausschnitt ein. |
 
 Die Basiskarten sind **OpenStreetMap Carto** und **OpenTopoMap**. Als
 Kartenebenen können **Wanderwege** und **Fahrradrouten** eingeblendet werden.

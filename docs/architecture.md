@@ -55,9 +55,14 @@ Requests are cancelled when their route inputs change or the owning feature is
 removed. When routing fails, the route falls back to geometry interpolated
 between its waypoints and exposes the routing error to the user.
 
-On the working map, inactive routes and their editable waypoints remain visible
-but do not intercept pointer or keyboard interactions. Routes are selected in
-the sidebar; the active route retains its normal map editing interactions.
+On the working map, each route can be shown normally, muted in grey, or hidden.
+Normally visible routes use their configured color whether active or inactive;
+inactive lines retain their lighter weight and opacity.
+Muted route nodes and distance markers are drawn at half opacity; hidden routes
+and their markers do not appear or accept map editing. Independent project POIs
+are unaffected. Inactive routes do not intercept pointer or keyboard
+interactions. Sidebar selection and fitting the map to a route are independent.
+Image export renders its own route layers regardless of working-map visibility.
 
 Project point markers use their displayed screen-space geometry to choose among
 four marker rotations and four label sides when they overlap a visible route or
@@ -86,8 +91,9 @@ Implementation: [`routing.ts`](../src/domain/routing.ts),
 
 ## Projects and GPX files
 
-The serializable project format is version 1. It stores project metadata,
-routes, points, the selected map layer, and selected overlays. Project data is
+The serializable project format is version 2. It stores project metadata,
+routes and their visibility, points, the selected map layer, and selected overlays.
+Version 1 projects are migrated with routes visible by default. Project data is
 validated and normalized at import boundaries; unsupported versions and
 invalid structures are rejected. Project save and open operations also write
 the current project to browser `localStorage` under `mapvento-project`.
