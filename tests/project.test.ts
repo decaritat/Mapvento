@@ -101,6 +101,18 @@ describe('project validation', () => {
     expect(normalizeProject({ ...project, mapOverlayIds: [] }).mapOverlayIds).toEqual([])
   })
 
+  it('migrates version 1 and round-trips valid route visibility modes', () => {
+    const old = { ...project, version: 1 }
+    expect(normalizeProject(old)).toMatchObject({ version: 2, routes: [{ id: route.id }] })
+    expect(normalizeProject(old).routes[0].visibility).toBeUndefined()
+    for (const visibility of ['visible', 'muted', 'hidden']) {
+      expect(normalizeProject({ ...project, routes: [{ ...route, visibility }] }).routes[0].visibility)
+        .toBe(visibility)
+    }
+    expect(() => normalizeProject({ ...project, routes: [{ ...route, visibility: 'unknown' }] }))
+      .toThrow('visibility')
+  })
+
   it('rejects malformed or duplicate overlays and reports unavailable providers', () => {
     for (const mapOverlayIds of [null, 'waymarked-hiking', [null], [''], Array(1), ['waymarked-hiking', 'waymarked-hiking']]) {
       expect(() => normalizeProject({ ...project, mapOverlayIds })).toThrow('Ungültiges Projekt')
@@ -180,7 +192,7 @@ describe('project validation', () => {
     null,
     'project',
     [],
-    { ...project, version: 2 },
+    { ...project, version: 3 },
     { ...project, version: '1' },
     { ...project, version: undefined },
     { ...project, name: null },

@@ -3,11 +3,11 @@ import { useState } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { formatRouteMetrics, routeMetrics } from '../../domain/routeMetrics'
 import type { Units } from '../../domain/settings'
-import { DEFAULT_ROUTE_COLOR, type ProjectFile, type Route } from '../../domain/routeModel'
+import { DEFAULT_ROUTE_COLOR, getDisplayedRouteCoordinates, type ProjectFile, type Route } from '../../domain/routeModel'
 
 type RouteMenu = { routeId: string; top: number; left: number }
 export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuRef, routeMenuPopoverRef,
-  routeMenuButtonRef, routeCardRefs, focusRoute, openRouteActions, showRouteProperties, exportRoute, compact,
+  routeMenuButtonRef, routeCardRefs, selectRoute, focusRoute, cycleVisibility, openRouteActions, showRouteProperties, exportRoute, compact,
   openImageExport, confirmDeleteRoute, onCreateRoute, units }: {
   units: Units
   compact: boolean
@@ -19,7 +19,9 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
   routeMenuPopoverRef: RefObject<HTMLDivElement | null>
   routeMenuButtonRef: RefObject<HTMLButtonElement | null>
   routeCardRefs: RefObject<Map<string, HTMLDivElement>>
+  selectRoute: (route: Route) => void
   focusRoute: (route: Route) => void
+  cycleVisibility: (route: Route) => void
   openRouteActions: (id: string, button: HTMLButtonElement, focusLast?: boolean) => void
   showRouteProperties: (route: Route) => void
   exportRoute: (route: Route) => Promise<void>
@@ -71,6 +73,17 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
               const metrics = routeMetrics(route)
               const display = formatRouteMetrics(metrics, units)
               const active = route.id === project.activeRouteId
+              const visibility = route.visibility ?? 'visible'
+              const visibilityAction = visibility === 'visible'
+                ? 'Route grau darstellen'
+                : visibility === 'muted'
+                  ? 'Route ausblenden'
+                  : 'Route vollständig einblenden'
+              const visibilityDescription = visibility === 'visible'
+                ? 'Aktuell vollständig sichtbar'
+                : visibility === 'muted'
+                  ? 'Aktuell grau dargestellt'
+                  : 'Aktuell ausgeblendet'
               const routeType = route.gpxType ?? (route.type === 'hiking' ? 'Wandern' : 'Radfahren')
               return (
                 <div className={`route-entry ${active ? 'selected' : ''}`} key={route.id}>
@@ -87,7 +100,7 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
                       aria-current={active ? 'true' : undefined}
                       aria-label={`${route.name}${active ? ', aktive Route' : ''}. ${routeType}, ${display.distance} ${units.distance}, ${display.duration}, Aufstieg ${display.ascent} ${units.elevation}, Abstieg ${display.descent} ${units.elevation}${route.editable ? '' : ', schreibgeschützt'}`}
                       aria-describedby={tooltip?.routeId === route.id ? `route-details-${route.id}` : undefined}
-                      onClick={() => focusRoute(route)}
+                      onClick={() => selectRoute(route)}
                       onPointerEnter={(event) => showTooltip(route.id, event.currentTarget)}
                       onPointerLeave={() => setTooltip(null)}
                       onFocus={(event) => showTooltip(route.id, event.currentTarget)}
@@ -121,6 +134,35 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
                       </span>
                     </button>
                     <span className="route-card-actions">
+                      <button
+                        className="route-action-button"
+                        type="button"
+                        aria-label={`${route.name}: ${visibilityAction}`}
+                        aria-description={visibilityDescription}
+                        title={visibilityAction}
+                        onClick={() => cycleVisibility(route)}
+                      >
+                        <svg viewBox="0 0 20 20" aria-hidden="true">
+                          {visibility === 'muted' && (
+                            <path d="M2 10c2-3.3 4.7-5 8-5v10c-3.3 0-6-1.7-8-5Z" fill="currentColor" fillOpacity="0.7" stroke="none" />
+                          )}
+                          <path d="M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5Z" />
+                          <circle cx="10" cy="10" r="2.5" />
+                          {visibility === 'hidden' && <path d="M3 3l14 14" strokeWidth="2" />}
+                        </svg>
+                      </button>
+                      <button
+                        className="route-action-button"
+                        type="button"
+                        aria-label={`${route.name} zentrieren und vollständig einpassen`}
+                        title="Route zentrieren und vollständig einpassen"
+                        disabled={getDisplayedRouteCoordinates(route).length === 0}
+                        onClick={() => focusRoute(route)}
+                      >
+                        <svg viewBox="0 0 20 20" aria-hidden="true">
+                          <path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" />
+                        </svg>
+                      </button>
                       <div
                         className="route-menu"
                         ref={openRouteMenu?.routeId === route.id ? routeMenuRef : null}

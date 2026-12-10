@@ -3,13 +3,12 @@ import type { PlaceSearchResult, ToolMode } from '../../app/appTypes'
 import { ExternalLink } from '../shared/ExternalLink'
 import { OSM_COPYRIGHT_URL } from '../../domain/mapLayers'
 import { GEOCODING_PROVIDER } from '../../config/providers'
-import { getDisplayedRouteCoordinates, type Route } from '../../domain/routeModel'
 import { LayerControl } from './layers/LayerControl'
 import { PlacesControl } from './PlacesControl'
 import type { PlacesControlState } from '../../features/osm-places/useOsmPlaces'
 import type { Place } from '../../features/osm-places/places'
 
-type MapToolIconName = 'search' | 'pan' | 'route' | 'point' | 'measure' | 'focus'
+type MapToolIconName = 'search' | 'pan' | 'route' | 'point' | 'measure'
 function MapToolIcon({ name }: { name: MapToolIconName }) {
   if (name === 'search') {
     return (
@@ -47,25 +46,17 @@ function MapToolIcon({ name }: { name: MapToolIconName }) {
     )
   }
 
-  if (name === 'measure') {
-    return (
+  return (
       <svg viewBox="0 0 20 20" className="map-tool-icon" aria-hidden="true">
         <path d="M3 13 13 3l4 4L7 17 3 13ZM9 7l2 2M7 9l2 2M5 11l2 2" />
       </svg>
-    )
-  }
-
-  return (
-    <svg viewBox="0 0 20 20" className="map-tool-icon" aria-hidden="true">
-      <path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" />
-    </svg>
   )
 }
 
 
 export function MapToolbar({ searchOpen, routePropertiesOpen, closeSearch, setSearchOpen, searchPlaces,
   searchInput, searchQuery, setSearchQuery, searchLoading, searchMessage, searchResults,
-  focusSearchResultOnMap, setSearchMessage, toolMode, activateToolMode, activeRoute, focusRoute,
+  focusSearchResultOnMap, setSearchMessage, toolMode, activateToolMode,
   layerId, overlayIds, changeLayer, toggleOverlay, osmPlaces, onCreatePoiFromOsm }: {
   searchOpen: boolean
   routePropertiesOpen: boolean
@@ -82,8 +73,6 @@ export function MapToolbar({ searchOpen, routePropertiesOpen, closeSearch, setSe
   setSearchMessage: Dispatch<SetStateAction<string>>
   toolMode: ToolMode
   activateToolMode: (mode: ToolMode) => void
-  activeRoute: Route | undefined
-  focusRoute: (route: Route) => void
   layerId: string
   overlayIds: string[]
   changeLayer: (id: string) => void
@@ -281,17 +270,6 @@ export function MapToolbar({ searchOpen, routePropertiesOpen, closeSearch, setSe
                 title="Entfernung messen"
               >
                 <MapToolIcon name="measure" />
-              </button>
-              <button
-                type="button"
-                className="map-tool-button"
-                disabled={routePropertiesOpen || !activeRoute || getDisplayedRouteCoordinates(activeRoute).length === 0}
-                onClick={() => activeRoute && focusRoute(activeRoute)}
-                aria-label="Aktive Route fokussieren und vollständig einpassen"
-                data-tooltip="Route fokussieren"
-                title="Route fokussieren und vollständig einpassen"
-              >
-                <MapToolIcon name="focus" />
               </button>
             </div>
   )

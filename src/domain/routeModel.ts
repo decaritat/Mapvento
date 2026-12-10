@@ -4,6 +4,7 @@ export const DEFAULT_ROUTE_COLOR = '#7ee787'
 
 export type RouteType = 'hiking' | 'cycling'
 export type DistanceMarkerMode = 'auto' | 'manual'
+export type RouteVisibility = 'visible' | 'muted' | 'hidden'
 export type Coordinate = [number, number]
 
 export type RouteNode = {
@@ -20,6 +21,7 @@ export type Route = {
   color?: string
   customColor?: string
   editable: boolean
+  visibility?: RouteVisibility
   nodes: RouteNode[]
   geometry?: Coordinate[]
   elevations?: number[]
@@ -56,7 +58,7 @@ export type MapPoint = {
 }
 
 export type ProjectFile = {
-  version: 1
+  version: 2
   name: string
   description: string
   routes: Route[]

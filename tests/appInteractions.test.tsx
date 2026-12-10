@@ -186,6 +186,64 @@ describe('application interactions', () => {
     }
   })
 
+  it('renders inactive routes according to their visibility and labels the next action', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    localStorage.setItem('mapvento-project', JSON.stringify({
+      ...initialProject,
+      routes: [
+        initialProject.routes[0],
+        {
+          ...initialProject.routes[0],
+          id: 'other',
+          name: 'Andere Route',
+          color: '#c21472',
+          nodes: [{ id: 'start', coordinate: [13, 52] }, { id: 'end', coordinate: [14, 53] }],
+          geometry: [[13, 52], [14, 53]],
+          routingState: 'ready',
+        },
+      ],
+    }))
+    const mapSpy = vi.spyOn(L, 'map')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<App />))
+      await importStoredProject(container)
+      const map = mapSpy.mock.results[0].value
+      const line = () => {
+        let result: L.Polyline | undefined
+        map.eachLayer((layer: L.Layer) => {
+          if (layer instanceof L.Polyline && layer.options.weight === 3) result = layer
+        })
+        return result
+      }
+      const visibilityButton = () => Array.from(container.querySelectorAll<HTMLElement>('.route-entry'))
+        .find((entry) => entry.textContent?.includes('Andere Route'))!
+        .querySelector<HTMLButtonElement>('.route-action-button')!
+
+      expect(line()?.options.color).toBe('#c21472')
+      expect(visibilityButton().title).toBe('Route grau darstellen')
+      expect(visibilityButton().getAttribute('aria-description')).toBe('Aktuell vollständig sichtbar')
+      await act(async () => visibilityButton().click())
+      expect(line()?.options.color).toBe('#808080')
+      expect(visibilityButton().title).toBe('Route ausblenden')
+      expect(visibilityButton().getAttribute('aria-description')).toBe('Aktuell grau dargestellt')
+      expect(container.querySelectorAll('.route-node-wrapper')).toHaveLength(2)
+      await act(async () => visibilityButton().click())
+      expect(line()).toBeUndefined()
+      expect(container.querySelectorAll('.route-node-wrapper')).toHaveLength(0)
+      expect(visibilityButton().title).toBe('Route vollständig einblenden')
+      expect(visibilityButton().getAttribute('aria-description')).toBe('Aktuell ausgeblendet')
+      await act(async () => visibilityButton().click())
+      expect(line()?.options.color).toBe('#c21472')
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
   it('lets map interactions pass through inactive routes and restores their interactions on selection', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
@@ -286,6 +344,109 @@ describe('application interactions', () => {
       expect(markerAt(50, 10).options.keyboard).toBe(false)
       expect(routeLine(3).options.interactive).toBe(false)
       expect(routeLine(4).options.interactive).toBe(true)
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
+  it('keeps selection, fitting, visibility, editing and image export independent', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.stubGlobal('ResizeObserver', class {
+      observe() {}
+      disconnect() {}
+    })
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    vi.stubGlobal('showSaveFilePicker', vi.fn().mockResolvedValue({
+      createWritable: async () => ({ write: async () => {}, close: async () => {} }),
+    }))
+    const route = {
+      ...initialProject.routes[0],
+      name: 'Teststrecke',
+      nodes: [{ id: 'a', coordinate: [10, 50] }, { id: 'b', coordinate: [11, 51] }],
+      geometry: [[10, 50], [11, 51]],
+      routingState: 'ready',
+      color: '#123456',
+    }
+    const otherRoute = { ...route, id: 'other', name: 'Andere', editable: false }
+    localStorage.setItem('mapvento-project', JSON.stringify({
+      ...initialProject,
+      routes: [route, otherRoute],
+      points: [{ id: 'poi', name: 'POI', description: '', source: 'poi', coordinate: [10.5, 50.5] }],
+    }))
+    const mapSpy = vi.spyOn(L, 'map')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<App />))
+      await importStoredProject(container)
+      const map = mapSpy.mock.results[0].value
+      const fitBounds = vi.spyOn(map, 'fitBounds').mockReturnValue(map)
+      await act(async () => button(container, 'Andere zentrieren und vollständig einpassen').click())
+      expect(fitBounds).toHaveBeenCalledOnce()
+      expect(container.querySelector('.route-card.selected')?.textContent).toContain('Teststrecke')
+      await act(async () => {
+        Array.from(container.querySelectorAll<HTMLButtonElement>('.route-card-main'))
+          .find((item) => item.textContent?.includes('Andere'))!.click()
+      })
+      expect(fitBounds).toHaveBeenCalledOnce()
+      expect(container.querySelector('.route-card.selected')?.textContent).toContain('Andere')
+      await act(async () => {
+        Array.from(container.querySelectorAll<HTMLButtonElement>('.route-card-main'))
+          .find((item) => item.textContent?.includes('Teststrecke'))!.click()
+      })
+
+      await act(async () => button(container, 'Teststrecke: Route grau darstellen').click())
+      let greyLine = false
+      const markerOpacities: number[] = []
+      map.eachLayer((layer: L.Layer) => {
+        if (layer instanceof L.Polyline && layer.options.color === '#808080') greyLine = true
+        if (layer instanceof L.Marker && layer.getElement()?.classList.contains('route-node-wrapper')) {
+          markerOpacities.push(layer.options.opacity ?? 1)
+        }
+      })
+      expect(greyLine).toBe(true)
+      expect(markerOpacities).toEqual([0.5, 0.5])
+      expect(container.querySelector('.point-marker')).not.toBeNull()
+      await act(async () => map.fire('click', {
+        latlng: L.latLng(52, 12),
+        originalEvent: new MouseEvent('click'),
+      }))
+      expect(container.querySelectorAll('.route-node')).toHaveLength(3)
+
+      await act(async () => button(container, 'Teststrecke: Route ausblenden').click())
+      expect(container.querySelectorAll('.route-node')).toHaveLength(0)
+      expect(container.querySelector('.point-marker')).not.toBeNull()
+      expect(container.textContent).toContain('Die aktive Route ist ausgeblendet.')
+      await act(async () => map.fire('click', {
+        latlng: L.latLng(53, 13),
+        originalEvent: new MouseEvent('click'),
+      }))
+      await act(async () => button(container, 'Teststrecke zentrieren und vollständig einpassen').click())
+      expect(fitBounds).toHaveBeenCalledTimes(2)
+      expect(container.querySelector('.route-card.selected')?.textContent).toContain('Teststrecke')
+      await headerAction(container, 'Projekt speichern')
+      const saved = JSON.parse(localStorage.getItem('mapvento-project')!)
+      expect(saved.routes[0].visibility).toBe('hidden')
+      expect(saved.routes[0].nodes).toHaveLength(3)
+
+      await act(async () => button(container, 'Aktionen für Teststrecke').click())
+      const exportAction = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+        .find((item) => item.textContent?.trim() === 'Als Bild exportieren…')!
+      await act(async () => exportAction.click())
+      const exportMap: L.Map = mapSpy.mock.results[1].value
+      const exportColors: string[] = []
+      exportMap.eachLayer((layer) => {
+        if (layer instanceof L.LayerGroup) layer.eachLayer((child) => {
+          if (child instanceof L.Polyline && child.options.color) exportColors.push(child.options.color)
+        })
+      })
+      expect(exportColors).toContain('#123456')
+      await act(async () => button(document, 'Schließen').click())
+      await act(async () => button(container, 'Teststrecke: Route vollständig einblenden').click())
+      expect(container.querySelectorAll('.route-node')).toHaveLength(3)
+      expect(container.textContent).not.toContain('Die aktive Route ist ausgeblendet.')
     } finally {
       await act(async () => root.unmount())
       container.remove()

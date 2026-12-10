@@ -18,7 +18,7 @@ export function useMapProfileMarker({ map, activeRoute, activeRouteId, point }: 
 
   useEffect(() => {
     const marker = markerRef.current
-    if (!map || !activeRoute || !point || point.routeId !== activeRoute.id) {
+    if (!map || !activeRoute || activeRoute.visibility === 'hidden' || !point || point.routeId !== activeRoute.id) {
       marker?.remove()
       markerRef.current = null
       markerMapRef.current = null
@@ -38,7 +38,7 @@ export function useMapProfileMarker({ map, activeRoute, activeRouteId, point }: 
       markerMapRef.current = null
     }
 
-    const color = activeRoute.color ?? DEFAULT_ROUTE_COLOR
+    const color = activeRoute.visibility === 'muted' ? '#808080' : activeRoute.color ?? DEFAULT_ROUTE_COLOR
     const weight =
       activeRoute.id === activeRouteId ? activeRouteLineWeight : inactiveRouteLineWeight
     if (markerRef.current) {

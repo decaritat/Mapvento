@@ -15,7 +15,7 @@ const initialRoute: Route = {
 }
 
 export const initialProject: ProjectFile = {
-  version: 1,
+  version: 2,
   name: 'Mein Outdoor-Projekt',
   description: '',
   routes: [initialRoute],
@@ -139,6 +139,9 @@ function route(value: unknown, path: string): Route {
     description: string(data.description, `${path}.description`).slice(0, 180),
     type: oneOf(data.type, ['hiking', 'cycling'], `${path}.type`),
     editable: boolean(data.editable, `${path}.editable`),
+    visibility: optional(data.visibility, `${path}.visibility`, (item, itemPath) =>
+      oneOf(item, ['visible', 'muted', 'hidden'], itemPath),
+    ),
     nodes,
     gpxType: optional(data.gpxType, `${path}.gpxType`, string),
     color: optional(data.color, `${path}.color`, string),
@@ -197,7 +200,7 @@ function point(value: unknown, path: string): MapPoint {
 
 export function normalizeProject(value: unknown, onLayerFallback?: (message: string) => void): ProjectFile {
   const data = object(value, 'Projekt')
-  if (data.version !== 1) invalid('version', 'wird nicht unterstützt.')
+  if (data.version !== 1 && data.version !== 2) invalid('version', 'wird nicht unterstützt.')
   const routes = array(data.routes, 'routes', route)
   const points = array(data.points, 'points', point)
   uniqueIds(routes, 'routes')
@@ -219,7 +222,7 @@ export function normalizeProject(value: unknown, onLayerFallback?: (message: str
   }
   const mapOverlayIds = savedOverlayIds?.filter(isPersistableOverlayId)
   const project: ProjectFile = {
-    version: 1,
+    version: 2,
     name: string(data.name, 'name'),
     description: string(data.description, 'description').slice(0, 180),
     routes,

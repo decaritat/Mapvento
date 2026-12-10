@@ -22,7 +22,7 @@ export function useMapDistanceMarkers({ map, project, zoom, latitude, units }: P
     markersRef.current = []
 
     project.routes.forEach((route) => {
-      if (!route.showDistanceMarkers) return
+      if (!route.showDistanceMarkers || route.visibility === 'hidden') return
       const mode = route.distanceMarkerMode === 'manual' ? 'manual' : 'auto'
       const stepKm =
         mode === 'manual'
@@ -34,6 +34,7 @@ export function useMapDistanceMarkers({ map, project, zoom, latitude, units }: P
         const displayedDistance = distanceInUnit(distance, units.distance)
         const label = `${displayedDistance < 1 ? formatNumber(displayedDistance, 0, 2) : formatDistanceAxis(displayedDistance)} ${units.distance}`
         const marker = L.marker([coordinate[1], coordinate[0]], {
+          opacity: route.visibility === 'muted' ? 0.5 : 1,
           icon: L.divIcon({
             className: `distance-marker-wrapper ${route.id === project.activeRouteId ? 'active' : ''}`,
             html: `<span class="distance-marker-label">${label}</span>`,

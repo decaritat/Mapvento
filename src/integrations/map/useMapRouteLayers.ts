@@ -40,6 +40,7 @@ export function useMapRouteLayers({
     routeLayersRef.current = []
     const dragCleanups: Array<() => void> = []
     project.routes.forEach((route) => {
+      if (route.visibility === 'hidden') return
       const coordinates = getDisplayedRouteCoordinates(route).map(([lon, lat]) => [lat, lon] as L.LatLngExpression)
       if (coordinates.length < 2) return
       const active = route.id === project.activeRouteId
@@ -53,7 +54,7 @@ export function useMapRouteLayers({
         weight: lineWeight + 2,
       }).addTo(map)
       const line = L.polyline(coordinates, {
-        color: active ? route.color ?? DEFAULT_ROUTE_COLOR : '#78909c',
+        color: route.visibility === 'muted' ? '#808080' : route.color ?? DEFAULT_ROUTE_COLOR,
         interactive: active && toolMode !== 'measure',
         lineCap: 'round',
         lineJoin: 'round',
