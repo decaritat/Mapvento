@@ -339,6 +339,41 @@ describe('settings and units', () => {
     } finally { await act(async () => root.unmount()); container.remove() }
   })
 
+  it('exposes independent settings as labeled switches and saves their changes', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const save = vi.fn(() => null)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const switches = () => Array.from(document.querySelectorAll<HTMLInputElement>('.settings-fields input[role="switch"]'))
+    try {
+      await act(async () => root.render(<SettingsDialog settings={DEFAULT_SETTINGS} getMapView={() => null}
+        onSave={save} onClose={() => {}} desktop={false} onLoggingError={() => {}} />))
+      expect(switches()).toHaveLength(1)
+      const updateSwitch = switches()[0]
+      expect(updateSwitch.labels?.[0].textContent).toContain('Beim Programmstart nach Updates suchen')
+      expect(updateSwitch.nextElementSibling?.classList.contains('distance-marker-switch')).toBe(true)
+      await click(updateSwitch.labels![0])
+
+      await click(button(document, 'Start'))
+      expect(switches()).toHaveLength(2)
+      expect(switches().map((field) => field.labels?.[0].textContent?.trim())).toEqual(['Wanderwege', 'Fahrradrouten'])
+      await click(switches()[0].labels![0])
+      await click(switches()[1].labels![0])
+
+      await click(button(document, 'Entwicklung'))
+      expect(switches()).toHaveLength(3)
+      expect(switches().every((field) => field.nextElementSibling?.classList.contains('distance-marker-switch'))).toBe(true)
+      await click(switches()[0].labels![0])
+      await click(button(document, 'Übernehmen'))
+      expect(save).toHaveBeenCalledWith(expect.objectContaining({
+        general: { checkForUpdates: !DEFAULT_SETTINGS.general.checkForUpdates },
+        start: expect.objectContaining({ overlayIds: ['waymarked-hiking', 'waymarked-cycling'] }),
+        developer: { ...DEFAULT_SETTINGS.developer, applicationLogging: true },
+      }))
+    } finally { await act(async () => root.unmount()); container.remove() }
+  })
+
   it('keeps the dialog open when settings cannot be persisted', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.spyOn(console, 'error').mockImplementation(() => {})

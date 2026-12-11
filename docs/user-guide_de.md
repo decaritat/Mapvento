@@ -203,7 +203,7 @@ Kartendetails begrenzt. Bei fehlenden Kartenkacheln oder sehr großen Bildern
 ist vor dem Export eine Bestätigung erforderlich. Du wählst den Zielordner für
 die exportierten Bilder.
 
-![Bildexport mit Routenvorschau, Nordpfeil, Maßstab und Exportoptionen](images/mapvento-image-export_de.png)
+![Bildexport mit Routenvorschau, Nordpfeil, Maßstab und Exportoptionen in der Browseransicht unter Windows 11](images/mapvento-image-export_de.png)
 
 ## Projekte und Hauptmenü
 
@@ -227,6 +227,8 @@ schließt. Um später weiterzuarbeiten, öffne die `.mapvento.json`-Datei erneut
 gespeichert; **Abbrechen** verwirft nicht gespeicherte Änderungen.
 **Standardeinstellungen wiederherstellen** setzt die Werte der jeweils
 angezeigten Kategorie zurück.
+Ein- und ausschaltbare Optionen werden als Schalter dargestellt; sie lassen
+sich auch mit der Leertaste bedienen, wenn sie den Tastaturfokus haben.
 
 ### Allgemein
 
@@ -245,7 +247,7 @@ Diese Kartenansicht und Layer werden beim nächsten Programmstart verwendet:
 - **Aktuelle Kartenposition übernehmen:** Übernimmt Ausschnitt und Zoom der
   gerade geöffneten Karte
 
-![Start-Einstellungen mit Basiskarte, Overlays und Startposition](images/mapvento-settings_de.png)
+![Start-Einstellungen mit Basiskarte, Overlays und Startposition in der Browseransicht unter Windows 11](images/mapvento-settings_de.png)
 
 ### Einheiten
 

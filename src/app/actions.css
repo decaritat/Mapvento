@@ -106,8 +106,7 @@
   opacity: 0.55;
 }
 
-.map-tools,
-.osm-place-details {
+.map-tools {
   --action-surface: var(--map-surface);
   --action-hover: var(--map-action-hover);
   --action-active: var(--map-action-active);
@@ -118,6 +117,19 @@
   --action-danger-border: var(--map-danger-border);
   --action-danger-hover: var(--map-danger-hover);
   --action-danger-active: var(--map-danger-active);
+}
+
+.osm-place-details {
+  --action-surface: var(--panel-soft);
+  --action-hover: var(--panel-raised);
+  --action-active: #253941;
+  --action-text: var(--text);
+  --action-border: var(--border-strong);
+  --action-focus: #a6f1ad;
+  --action-danger: #ff9a91;
+  --action-danger-border: rgba(255, 123, 114, 0.55);
+  --action-danger-hover: rgba(255, 123, 114, 0.12);
+  --action-danger-active: rgba(255, 123, 114, 0.22);
 }
 
 .map-tools .action-button,
