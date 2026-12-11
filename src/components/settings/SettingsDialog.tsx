@@ -63,15 +63,17 @@ export function SettingsDialog({ settings, getMapView, onSave, onClose, desktop,
               {category === 'general' ? <>
                 <h3>Allgemein</h3>
                 <p>Allgemeine Einstellungen für Mapvento.</p>
-                <label className="settings-checkbox">
+                <label className="settings-checkbox distance-marker-toggle">
                   <input
                     type="checkbox"
+                    role="switch"
                     checked={draft.general.checkForUpdates}
                     onChange={(event) => setDraft({
                       ...draft,
                       general: { ...draft.general, checkForUpdates: event.target.checked },
                     })}
                   />
+                  <span className="distance-marker-switch" aria-hidden="true" />
                   Beim Programmstart nach Updates suchen
                 </label>
               </> : category === 'start' ? <>
@@ -83,7 +85,7 @@ export function SettingsDialog({ settings, getMapView, onSave, onClose, desktop,
                 <div className="settings-overlay-row" role="group" aria-labelledby="settings-overlays-label">
                   <span id="settings-overlays-label">Overlays</span>
                   <div className="settings-overlays">{overlayLayers.filter((layer) => !layer.requiresKey).map((layer) =>
-                  <label className="settings-checkbox" key={layer.id}><input type="checkbox" checked={draft.start.overlayIds.includes(layer.id)} onChange={(event) => setDraft({ ...draft, start: { ...draft.start, overlayIds: event.target.checked ? [...draft.start.overlayIds, layer.id] : draft.start.overlayIds.filter((id) => id !== layer.id) } })} />{layer.label}</label>
+                  <label className="settings-checkbox distance-marker-toggle" key={layer.id}><input type="checkbox" role="switch" checked={draft.start.overlayIds.includes(layer.id)} onChange={(event) => setDraft({ ...draft, start: { ...draft.start, overlayIds: event.target.checked ? [...draft.start.overlayIds, layer.id] : draft.start.overlayIds.filter((id) => id !== layer.id) } })} /><span className="distance-marker-switch" aria-hidden="true" />{layer.label}</label>
                   )}</div>
                 </div>
                 <div className="settings-position" role="group" aria-labelledby="settings-position-title">
@@ -107,38 +109,44 @@ export function SettingsDialog({ settings, getMapView, onSave, onClose, desktop,
               </> : <>
                 <h3>Entwicklung</h3>
                 <p>Optionen für die Diagnose und Analyse der Anwendung.</p>
-                <label className="settings-checkbox">
+                <label className="settings-checkbox distance-marker-toggle">
                   <input
                     type="checkbox"
+                    role="switch"
                     checked={draft.developer.applicationLogging}
                     onChange={(event) => setDraft({
                       ...draft,
                       developer: { ...draft.developer, applicationLogging: event.target.checked },
                     })}
                   />
+                  <span className="distance-marker-switch" aria-hidden="true" />
                   Anwendungslogging
                 </label>
                 <ApplicationLoggingControls desktop={desktop} onError={onLoggingError} />
-                <label className="settings-checkbox">
+                <label className="settings-checkbox distance-marker-toggle">
                   <input
                     type="checkbox"
+                    role="switch"
                     checked={draft.developer.cacheDiagnostics}
                     onChange={(event) => setDraft({
                       ...draft,
                       developer: { ...draft.developer, cacheDiagnostics: event.target.checked },
                     })}
                   />
+                  <span className="distance-marker-switch" aria-hidden="true" />
                   Cache-Diagnose
                 </label>
-                <label className="settings-checkbox">
+                <label className="settings-checkbox distance-marker-toggle">
                   <input
                     type="checkbox"
+                    role="switch"
                     checked={draft.developer.placesDiagnostics}
                     onChange={(event) => setDraft({
                       ...draft,
                       developer: { ...draft.developer, placesDiagnostics: event.target.checked },
                     })}
                   />
+                  <span className="distance-marker-switch" aria-hidden="true" />
                   Overpass-Diagnose
                 </label>
                 <p>Zeigt Anfrage-, Abbruch- und Cache-Status im OSM-Orte-Menü; keine Kartenkoordinaten, URLs oder Ortsdaten.</p>

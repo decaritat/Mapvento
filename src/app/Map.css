@@ -490,10 +490,10 @@
   width: min(360px, calc(100vw - 24px));
   max-height: min(70vh, 420px);
   overflow: hidden;
-  border: 1px solid rgba(38, 52, 59, 0.24);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  color: #26343b;
-  background: #fff;
+  color: var(--text);
+  background: var(--panel);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
 }
 
@@ -503,7 +503,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px 10px 6px;
-  border-bottom: 1px solid rgba(38, 52, 59, 0.16);
+  border-bottom: 1px solid var(--border);
 }
 
 .osm-place-details-header h2,
@@ -536,7 +536,7 @@
   min-height: 0;
   padding: 5px 10px 8px;
   overflow: auto;
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 
 .osm-place-details-content h3 {
@@ -554,7 +554,7 @@
 .osm-place-details-content th,
 .osm-place-details-content td {
   padding: 4px 6px;
-  border-bottom: 1px solid rgba(38, 52, 59, 0.12);
+  border-bottom: 1px solid var(--border);
   vertical-align: top;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -574,7 +574,7 @@
 
 .osm-place-missing-value,
 .osm-place-image-error {
-  color: #52636b;
+  color: var(--muted);
 }
 
 .osm-place-image-load {
@@ -592,8 +592,17 @@
 
 .osm-place-details button:focus-visible,
 .osm-place-details a:focus-visible {
-  outline: 2px solid #315a44;
+  outline: 2px solid var(--action-focus);
   outline-offset: 2px;
+}
+
+.osm-place-details {
+  --map-text: var(--text);
+  --map-muted: var(--muted);
+  --map-border: var(--border-strong);
+  --map-action-hover: var(--panel-soft);
+  --map-action-active: #253941;
+  --map-focus: #a6f1ad;
 }
 
 .map-layer-panel {
@@ -641,6 +650,11 @@
   background: var(--map-action-hover);
 }
 
+.osm-place-details .map-layer-close:hover,
+.osm-place-details .map-layer-close:focus-visible {
+  color: var(--text);
+}
+
 .map-layer-panel fieldset {
   padding: 4px 0;
   margin: 0;
@@ -665,6 +679,10 @@
 
 .map-layer-option label {
   cursor: pointer;
+}
+
+.osm-place-details a {
+  color: var(--green);
 }
 
 .map-layer-option a {

@@ -14,7 +14,7 @@
   width: min(1120px, 100%);
   max-height: min(92vh, 960px);
   overflow: hidden;
-  color: var(--color-fg-default, #e6edf3);
+  color: var(--text);
   background: var(--color-canvas-default, #0d1117);
   border: 1px solid var(--color-border-default, #30363d);
   border-radius: 12px;
@@ -47,7 +47,7 @@
 .image-export-eyebrow,
 .image-export-preview-heading span,
 .image-export-resolution-note {
-  color: var(--color-fg-muted, #8b949e);
+  color: var(--muted);
 }
 
 .image-export-eyebrow {
@@ -151,13 +151,13 @@
 .image-export-preview-status {
   min-height: 24px;
   margin-top: 8px;
-  color: var(--color-fg-muted, #8b949e);
+  color: var(--muted);
   font-size: 0.82rem;
 }
 
 .image-export-preview-status button {
   margin-left: 8px;
-  color: var(--color-accent-fg, #2f81f7);
+  color: var(--green);
   background: none;
   border: 0;
   cursor: pointer;
@@ -194,7 +194,7 @@
 .image-export-controls input[type='checkbox'],
 .image-export-controls input[type='radio'],
 .image-export-confirmation input {
-  accent-color: var(--color-accent-fg, #2f81f7);
+  accent-color: var(--green);
 }
 
 .image-export-control-row {
@@ -223,7 +223,7 @@
 }
 
 .image-export-dimensions {
-  color: var(--color-fg-default, #e6edf3);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -243,7 +243,7 @@
 .image-export-messages {
   display: grid;
   gap: 6px;
-  color: var(--color-fg-muted, #8b949e);
+  color: var(--muted);
   font-size: 0.82rem;
 }
 

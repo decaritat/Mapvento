@@ -262,65 +262,6 @@
   font-weight: 650;
 }
 
-.distance-marker-toggle {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  cursor: pointer;
-}
-
-.distance-marker-toggle input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.distance-marker-switch {
-  position: relative;
-  display: inline-block;
-  width: 28px;
-  height: 16px;
-  border-radius: 9px;
-  background: #56636a;
-  box-shadow: inset 0 0 0 1px rgba(13, 19, 24, 0.25);
-  transition: 140ms ease;
-}
-
-.distance-marker-switch::after {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #f3f8fa;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  content: '';
-  transition: 140ms ease;
-}
-
-.distance-marker-toggle input:checked + .distance-marker-switch {
-  background: var(--green);
-}
-
-.distance-marker-toggle input:checked + .distance-marker-switch::after {
-  left: 14px;
-  background: #10251a;
-}
-
-.distance-marker-toggle input:focus-visible + .distance-marker-switch {
-  outline: 2px solid rgba(126, 231, 135, 0.75);
-  outline-offset: 2px;
-}
-
-.distance-marker-toggle.disabled,
-.distance-marker-toggle input:disabled + .distance-marker-switch {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
 .distance-marker-info {
   display: grid;
   width: 14px;

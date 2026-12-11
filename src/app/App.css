@@ -1,10 +1,41 @@
 @import './base.css';
+@import '../components/shared/Switch.css';
 @import '../components/routes/RouteList.css';
 @import '../components/routes/RouteEditor.css';
 @import './Map.css';
 @import '../components/elevation-profile/ElevationProfile.css';
 @import './Responsive.css';
 @import './actions.css';
+
+:where([role='dialog'], [role='menu']) {
+  color: var(--text);
+  color-scheme: dark;
+  font-family: var(--ui-font);
+  scrollbar-color: var(--faint) var(--panel-raised);
+}
+
+:where([role='dialog'], [role='menu'])
+  :is(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--green);
+}
+
+:where([role='dialog'], [role='menu'])::-webkit-scrollbar,
+:where([role='dialog'], [role='menu']) ::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+:where([role='dialog'], [role='menu'])::-webkit-scrollbar-track,
+:where([role='dialog'], [role='menu']) ::-webkit-scrollbar-track {
+  background: var(--panel-raised);
+}
+
+:where([role='dialog'], [role='menu'])::-webkit-scrollbar-thumb,
+:where([role='dialog'], [role='menu']) ::-webkit-scrollbar-thumb {
+  border: 2px solid var(--panel-raised);
+  border-radius: 6px;
+  background: var(--faint);
+}
 
 :root :is(button, input:not([type='hidden']), select, textarea, a[href], summary, [tabindex]:not([tabindex='-1'])):focus-visible {
   outline: 2px solid var(--action-focus);
