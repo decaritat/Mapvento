@@ -42,6 +42,8 @@
 .settings-overlays { display: grid; gap: 6px; }
 .settings-checkbox { display: flex; gap: 8px; align-items: center; }
 .settings-fields button { justify-self: start; }
+.application-logging-controls { display: grid; gap: 8px; }
+.application-logging-controls code { overflow-wrap: anywhere; }
 .settings-position {
   display: grid;
   gap: 12px;

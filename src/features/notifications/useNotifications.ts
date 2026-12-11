@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
+import { recordApplicationIssue } from '../../integrations/desktop/applicationLogging'
 
 export function useNotifications(initialWarning: string) {
   const [notice, setNotice] = useState('')
   const [problems, setProblems] = useState<string[]>(() => initialWarning ? [initialWarning] : [])
 
   const reportProblem = useCallback((message: string) => {
+    if (!message.startsWith('Mapvento-Logging:')) recordApplicationIssue(message, 'notifications', 'ERROR')
     setProblems((current) => current.includes(message) ? current : [...current, message])
   }, [])
   const dismissProblem = useCallback((message: string) => {

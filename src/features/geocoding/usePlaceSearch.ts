@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import type { PlaceSearchResult } from '../../app/appTypes'
+import { recordApplicationIssue } from '../../integrations/desktop/applicationLogging'
 import { searchPlaces } from './geocoding'
 
 const SEARCH_ERROR_MESSAGE =
@@ -83,7 +84,10 @@ export function usePlaceSearch(clearSearchLayer: () => void) {
       setSearchMessage(results.length ? '' : 'Keine passenden Orte gefunden.')
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return
-      if (requestId === requestIdRef.current) setSearchMessage(SEARCH_ERROR_MESSAGE)
+      if (requestId === requestIdRef.current) {
+        recordApplicationIssue(error instanceof Error ? error.message : String(error), 'geocoding')
+        setSearchMessage(SEARCH_ERROR_MESSAGE)
+      }
     } finally {
       if (requestId === requestIdRef.current) {
         searchRequestRef.current = null

@@ -3,6 +3,7 @@ import { PLACE_KINDS, fetchPlaces, OverpassHttpError, OverpassInvalidResponseErr
 import { isPlacesEntryFresh, type CachedPlaces, type PlacesCache } from './placesCache'
 import { diagnosticErrorName, placesAbortReason } from './placesDiagnostics'
 import { providersForBounds, type PlacesProvider } from './placesProviders'
+import { recordApplicationIssue } from '../../integrations/desktop/applicationLogging'
 
 export type PlacesProgress = {
   available: number
@@ -164,6 +165,11 @@ export async function loadPlaces(options: LoaderOptions): Promise<void> {
             (error instanceof OverpassHttpError &&
               ([401, 403, 404, 408].includes(error.status) || error.status >= 500))
           if (!canFallback || index === providers.length - 1) throw error
+          recordApplicationIssue(
+            error instanceof Error ? error.message : String(error),
+            `osm-places:${provider.id}`,
+            'WARN',
+          )
           unavailableProviders.add(provider.id)
           message = `${provider.name} nicht verfügbar; Wechsel zu ${providers[index + 1].name} …`
           report()
@@ -172,6 +178,7 @@ export async function loadPlaces(options: LoaderOptions): Promise<void> {
       throw new Error('Kein Overpass-Anbieter verfügbar')
     } catch (error) {
       if (!(error instanceof OverpassSizeError) || depth >= 2) throw error
+      recordApplicationIssue(error.message, 'osm-places:split', 'WARN')
       message = 'Overpass-Ressourcenlimit erreicht; Abfrage wird aufgeteilt …'
       report()
       const midLat = (bounds.south + bounds.north) / 2
@@ -196,6 +203,7 @@ export async function loadPlaces(options: LoaderOptions): Promise<void> {
       result = await fetchPart(batch.bounds, batch.kinds, 0)
     } catch (error) {
       if (!(error instanceof OverpassHttpError) || error.status !== 429) throw error
+      recordApplicationIssue(error.message, 'osm-places:rate-limit', 'WARN')
       message = `Overpass bittet um eine Pause (${Math.ceil(error.retryAfterMs / 1000)} Sekunden) …`
       report()
       await pause(error.retryAfterMs, signal)

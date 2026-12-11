@@ -11,6 +11,7 @@ import { layers } from '../../domain/mapLayers'
 import { imageExportFilename, exportImageSize, exportResolution, MAX_EXPORT_IMAGE_PIXELS, MAX_EXPORT_IMAGE_SIDE, normalizeMetersPerPixelDraft, parseMetersPerPixelDraft, visibleMetersPerPixel, WARN_EXPORT_IMAGE_PIXELS } from './exportLayout'
 import { MapExportPreview, type ExportMode, type ExportOverlayOptions, type ExportViewport, type MapExportPreviewHandle } from './MapExportPreview'
 import { saveImageExports, type ImageExportFile } from './imageExportAdapter'
+import { recordApplicationIssue } from '../../integrations/desktop/applicationLogging'
 import './ImageExportDialog.css'
 
 type Props = {
@@ -363,6 +364,7 @@ export function ImageExportDialog({ project, route, sourceMap, layerId, places, 
       if (saveError instanceof DOMException && saveError.name === 'AbortError') {
         setMessage('Speichern abgebrochen.')
       } else {
+        recordApplicationIssue(saveError instanceof Error ? saveError.message : String(saveError), 'image-export')
         setError(saveError instanceof Error ? saveError.message : 'Die Bilder konnten nicht gespeichert werden.')
       }
     } finally {

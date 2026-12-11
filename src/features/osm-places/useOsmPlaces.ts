@@ -6,6 +6,7 @@ import { loadPlaces, type PlacesProgress } from './loadPlaces'
 import { PLACE_KINDS, placeKind, type Bounds, type Place, type PlaceCategory, type PlaceKindId, type PlacesDiagnostic } from './places'
 import { placesCache, type CachedPlaces } from './placesCache'
 import { abortPlaces, diagnosticErrorName } from './placesDiagnostics'
+import { recordApplicationIssue } from '../../integrations/desktop/applicationLogging'
 
 function getVisiblePlaces(
   entries: ReadonlyMap<string, CachedPlaces>,
@@ -179,6 +180,7 @@ export function useOsmPlaces(map: L.Map | null, diagnosticsEnabled = false, onPl
       })
     })().catch((reason: unknown) => {
       if (!controller.signal.aborted) {
+        recordApplicationIssue(reason instanceof Error ? reason.message : String(reason), 'osm-places')
         setNeedsRetry(true)
         setError(`Orte konnten nicht geladen werden: ${reason instanceof Error ? reason.message : String(reason)}`)
         setProgress((current) => current && { ...current, message: `${current.message} Laden angehalten; erneuter Versuch möglich.` })
@@ -323,6 +325,7 @@ export function useOsmPlaces(map: L.Map | null, diagnosticsEnabled = false, onPl
     } catch (reason) {
       outcome = 'cache-error'
       errorName = diagnosticErrorName(reason)
+      recordApplicationIssue(reason instanceof Error ? reason.message : String(reason), 'osm-places-cache')
       if (mounted.current) {
         setNeedsRetry(true)
         setProgress(null)

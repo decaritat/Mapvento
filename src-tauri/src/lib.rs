@@ -1,3 +1,4 @@
+mod application_logging;
 mod file_operations;
 mod geocoding;
 
@@ -20,18 +21,14 @@ pub fn run() {
       file_operations::save_text_file,
       file_operations::open_project_file,
       file_operations::save_project_file,
+      application_logging::configure_application_logging,
+      application_logging::write_application_log,
+      application_logging::get_application_log_info,
+      application_logging::export_application_logs,
+      application_logging::delete_application_logs,
+      application_logging::take_application_log_error,
       exit_app
     ])
-    .setup(|app| {
-      if cfg!(debug_assertions) {
-        app.handle().plugin(
-          tauri_plugin_log::Builder::default()
-            .level(log::LevelFilter::Info)
-            .build(),
-        )?;
-      }
-      Ok(())
-    })
     .run(context)
     .expect("error while building tauri application");
 }

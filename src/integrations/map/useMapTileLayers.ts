@@ -3,6 +3,7 @@ import L from 'leaflet'
 import type { Dispatch, SetStateAction } from 'react'
 import type { ErrorBanner } from '../../app/appTypes'
 import { CachedTileLayer } from './cachedTileLayer'
+import { recordApplicationIssue } from '../desktop/applicationLogging'
 import { layers, overlayLayers, type LayerDefinition } from '../../domain/mapLayers'
 
 type Props = {
@@ -44,7 +45,9 @@ export function useMapTileLayers({
     ]
     const selectedIds = new Set(selected.map((item) => item.id))
     if (!globalThis.indexedDB) {
-      setCacheWarning('Kachelcache nicht verfügbar. Der HTTP-Cache des Browsers wird verwendet.')
+      const message = 'Kachelcache nicht verfügbar. Der HTTP-Cache des Browsers wird verwendet.'
+      recordApplicationIssue(message, 'tile-cache', 'WARN')
+      setCacheWarning(message)
     }
     const retryId = retry && retry.sequence !== lastRetryRef.current
       ? retry.layerId
@@ -89,6 +92,7 @@ export function useMapTileLayers({
       const onLoading = () => { failed = false }
       const onTileError = () => {
         if (tileLayersRef.current.get(definition.id)?.layer !== tileLayer) return
+        recordApplicationIssue(`${definition.provider} – ${definition.label}: Kachelladen fehlgeschlagen.`, `tile:${definition.id}`)
         failed = true
         failedTileLayersRef.current.set(definition.id, definition)
         setErrorBanner((current) =>

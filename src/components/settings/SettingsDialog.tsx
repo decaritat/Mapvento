@@ -4,15 +4,18 @@ import { useModalFocus } from '../shared/useModalFocus'
 import { layers, overlayLayers } from '../../domain/mapLayers'
 import { DEFAULT_SETTINGS, durationFormats, durationInUnit, isDurationFormat, parseSettings, type Settings } from '../../domain/settings'
 import { formatNumberInput, parseNumberInput } from '../../domain/numberFormat'
+import { ApplicationLoggingControls } from './ApplicationLoggingControls'
 import './SettingsDialog.css'
 
 type View = { latitude: number; longitude: number; zoom: number }
 
-export function SettingsDialog({ settings, getMapView, onSave, onClose }: {
+export function SettingsDialog({ settings, getMapView, onSave, onClose, desktop, onLoggingError }: {
   settings: Settings
   getMapView: () => View | null
   onSave: (settings: Settings) => string | null
   onClose: () => void
+  desktop: boolean
+  onLoggingError: (message: string) => void
 }) {
   const [category, setCategory] = useState<'general' | 'start' | 'units' | 'developer'>('general')
   const [draft, setDraft] = useState(settings)
@@ -104,6 +107,18 @@ export function SettingsDialog({ settings, getMapView, onSave, onClose }: {
               </> : <>
                 <h3>Entwicklung</h3>
                 <p>Optionen für die Diagnose und Analyse der Anwendung.</p>
+                <label className="settings-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={draft.developer.applicationLogging}
+                    onChange={(event) => setDraft({
+                      ...draft,
+                      developer: { ...draft.developer, applicationLogging: event.target.checked },
+                    })}
+                  />
+                  Anwendungslogging
+                </label>
+                <ApplicationLoggingControls desktop={desktop} onError={onLoggingError} />
                 <label className="settings-checkbox">
                   <input
                     type="checkbox"

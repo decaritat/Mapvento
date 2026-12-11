@@ -13,6 +13,7 @@ import type { Place } from '../../features/osm-places/places'
 import { getPoiIcon, poiIconSvg } from '../../integrations/map/poiIcons'
 import { OsmPlaceDetails } from './OsmPlaceDetails'
 import { formatNumber } from '../../domain/numberFormat'
+import { recordApplicationIssue } from '../../integrations/desktop/applicationLogging'
 
 const abortLabels: Record<NonNullable<PlacesDiagnostic['abortReason']>, string> = {
   'map-movement': 'Kartenbewegung oder Zoom',
@@ -96,6 +97,9 @@ export function PlacesControl({ places, disabled, open, onToggle, onClose, onCre
       }, null, 2), 'application/json')
       setDiagnosticMessage('Diagnose gespeichert.')
     } catch (reason) {
+      if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
+        recordApplicationIssue(reason instanceof Error ? reason.message : String(reason), 'osm-places-export')
+      }
       setDiagnosticMessage(reason instanceof DOMException && reason.name === 'AbortError'
         ? 'Speichern abgebrochen.' : `Diagnose konnte nicht gespeichert werden: ${String(reason)}`)
     }
