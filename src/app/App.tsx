@@ -28,6 +28,11 @@ import { formatNumberInput } from '../domain/numberFormat'
 import { tileDiagnostics } from '../integrations/map/tileDiagnostics'
 import { openExternalUrl } from '../integrations/desktop/externalUrl'
 import { getAppVersion } from '../integrations/desktop/appVersion'
+import {
+  configureApplicationLogging,
+  setApplicationLoggingErrorHandler,
+  takeApplicationLogError,
+} from '../integrations/desktop/applicationLogging'
 import { checkForUpdate, type AvailableUpdate } from '../features/update-check/updateCheck'
 import { ROUTING_PROVIDER } from '../domain/routing'
 import {
@@ -120,6 +125,27 @@ function App() {
   const [imageExportRoute, setImageExportRoute] = useState<Route | null>(null)
   const [elevationExpanded, setElevationExpanded] = useState(false)
   const { notice, setNotice, problems, reportProblem, dismissProblem } = useNotifications(initial.warning)
+  useEffect(() => {
+    setApplicationLoggingErrorHandler((message) => reportProblem(`Mapvento-Logging: ${message}`))
+    return () => setApplicationLoggingErrorHandler(() => {})
+  }, [reportProblem])
+  useEffect(() => {
+    let active = true
+    void configureApplicationLogging(settings.developer.applicationLogging)
+      .catch((error: unknown) => {
+        if (active) reportProblem(`Mapvento-Logging: Logging konnte nicht aktiviert werden: ${String(error)}`)
+      })
+    return () => { active = false }
+  }, [settings.developer.applicationLogging, reportProblem])
+  useEffect(() => {
+    if (!isTauri() || !settings.developer.applicationLogging) return
+    const timer = window.setInterval(() => {
+      void takeApplicationLogError()
+        .then((error) => { if (error) reportProblem(`Mapvento-Logging: ${error}`) })
+        .catch((error: unknown) => reportProblem(`Mapvento-Logging: Status konnte nicht gelesen werden: ${String(error)}`))
+    }, 2000)
+    return () => window.clearInterval(timer)
+  }, [settings.developer.applicationLogging, reportProblem])
   const [cacheWarning, setCacheWarning] = useState('')
   const [errorBanner, setErrorBanner] = useState<ErrorBanner | null>(null)
   const [mapLayerRetry, setMapLayerRetry] = useState<{ layerId: string; sequence: number } | null>(null)
@@ -1082,7 +1108,8 @@ function App() {
         </section>
       </main>
       {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
-      {settingsOpen && <SettingsDialog settings={settings} getMapView={getMapView} onSave={saveSettings} onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsDialog settings={settings} getMapView={getMapView} onSave={saveSettings} onClose={() => setSettingsOpen(false)}
+        desktop={isTauri()} onLoggingError={reportProblem} />}
       {availableUpdate && <UpdateDialog
         currentVersion={availableUpdate.currentVersion}
         availableVersion={availableUpdate.availableVersion}

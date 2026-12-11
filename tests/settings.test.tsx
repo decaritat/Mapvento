@@ -7,6 +7,8 @@ import { initialProject } from '../src/domain/project'
 import { DEFAULT_SETTINGS, distanceInUnit, durationInUnit, elevationInUnit, parseSettings, readSettings, SETTINGS_KEY } from '../src/domain/settings'
 import { profileDetailsAtIndex, routeMetrics } from '../src/domain/routeMetrics'
 import { RouteEditor } from '../src/components/routes/RouteEditor'
+import { SettingsDialog } from '../src/components/settings/SettingsDialog'
+import * as applicationLogging from '../src/integrations/desktop/applicationLogging'
 import { tileDiagnostics } from '../src/integrations/map/tileDiagnostics'
 import { importStoredProject } from './projectTestHelpers'
 
@@ -58,6 +60,8 @@ describe('settings and units', () => {
     const oldSettings = { version: 1, start: DEFAULT_SETTINGS.start, units: DEFAULT_SETTINGS.units }
     expect(parseSettings(oldSettings).developer.cacheDiagnostics).toBe(false)
     expect(parseSettings(oldSettings).developer.placesDiagnostics).toBe(false)
+    expect(parseSettings(oldSettings).developer.applicationLogging).toBe(false)
+    expect(DEFAULT_SETTINGS.developer.applicationLogging).toBe(false)
     expect(parseSettings(oldSettings).general.checkForUpdates).toBe(DEFAULT_SETTINGS.general.checkForUpdates)
     expect(DEFAULT_SETTINGS.general.checkForUpdates).toBe(!import.meta.env.DEV)
     expect(() => parseSettings({ ...DEFAULT_SETTINGS, start: { ...DEFAULT_SETTINGS.start, latitude: 90 } })).toThrow()
@@ -67,6 +71,7 @@ describe('settings and units', () => {
     expect(() => parseSettings({ ...DEFAULT_SETTINGS, units: { ...DEFAULT_SETTINGS.units, duration: 'invalid' } })).toThrow()
     expect(() => parseSettings({ ...DEFAULT_SETTINGS, developer: { cacheDiagnostics: 'yes' } })).toThrow()
     expect(() => parseSettings({ ...DEFAULT_SETTINGS, developer: { placesDiagnostics: 'yes' } })).toThrow()
+    expect(() => parseSettings({ ...DEFAULT_SETTINGS, developer: { applicationLogging: 'yes' } })).toThrow()
     expect(() => parseSettings({ ...DEFAULT_SETTINGS, general: { checkForUpdates: 'yes' } })).toThrow()
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
     localStorage.setItem(SETTINGS_KEY, '{bad')
@@ -418,6 +423,49 @@ describe('settings and units', () => {
       expect(readSettings(localStorage).settings.developer.placesDiagnostics).toBe(true)
       await click(container.querySelector<HTMLButtonElement>('[aria-label="OSM-Orte und Filter"]')!)
       expect(container.querySelector('[aria-label="Overpass-Diagnose"]')).not.toBeNull()
+    } finally { await act(async () => root.unmount()); container.remove() }
+  })
+
+  it('persists application logging as an opt-in developer setting', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<App />))
+      expect(readSettings(localStorage).settings.developer.applicationLogging).toBe(false)
+      await openSettings(container)
+      await click(button(document, 'Entwicklung'))
+      expect(Array.from(document.querySelectorAll('.settings-fields label.settings-checkbox'), (label) => label.textContent?.trim()))
+        .toEqual(['Anwendungslogging', 'Cache-Diagnose', 'Overpass-Diagnose'])
+      const checkbox = Array.from(document.querySelectorAll('label'))
+        .find((label) => label.textContent?.includes('Anwendungslogging'))
+        ?.querySelector<HTMLInputElement>('input')
+      expect(checkbox?.checked).toBe(false)
+      await click(checkbox!)
+      await click(button(document, 'Übernehmen'))
+      expect(readSettings(localStorage).settings.developer.applicationLogging).toBe(true)
+      await openSettings(container)
+      await click(button(document, 'Entwicklung'))
+      expect(Array.from(document.querySelectorAll('label'))
+        .find((label) => label.textContent?.includes('Anwendungslogging'))
+        ?.querySelector<HTMLInputElement>('input')?.checked).toBe(true)
+    } finally { await act(async () => root.unmount()); container.remove() }
+  })
+
+  it('exports desktop logs from development settings', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.spyOn(applicationLogging, 'getApplicationLogInfo').mockResolvedValue({ directory: 'logs', error: null })
+    const exportLogs = vi.spyOn(applicationLogging, 'exportApplicationLogs').mockResolvedValue(true)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<SettingsDialog settings={DEFAULT_SETTINGS} getMapView={() => null} onSave={() => null} onClose={() => {}} desktop onLoggingError={() => {}} />))
+      await click(button(document, 'Entwicklung'))
+      await click(button(document, 'Logdateien exportieren'))
+      expect(exportLogs).toHaveBeenCalledOnce()
+      expect(document.querySelector('[role="status"]')?.textContent).toBe('Logkopie gespeichert.')
     } finally { await act(async () => root.unmount()); container.remove() }
   })
 

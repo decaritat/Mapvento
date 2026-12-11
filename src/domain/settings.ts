@@ -31,6 +31,7 @@ export type StartSettings = {
 export type DeveloperSettings = {
   cacheDiagnostics: boolean
   placesDiagnostics: boolean
+  applicationLogging: boolean
 }
 
 export type GeneralSettings = {
@@ -44,7 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   start: { layerId: DEFAULT_LAYER_ID, overlayIds: [], latitude: 51.1657, longitude: 10.4515, zoom: 7 },
   units: { distance: 'km', elevation: 'm', duration: 'hours-minutes' },
   general: { checkForUpdates: !import.meta.env.DEV },
-  developer: { cacheDiagnostics: false, placesDiagnostics: false },
+  developer: { cacheDiagnostics: false, placesDiagnostics: false, applicationLogging: false },
 }
 
 export const SETTINGS_KEY = 'mapvento-settings'
@@ -73,7 +74,8 @@ export function parseSettings(value: unknown): Settings {
       !isDurationFormat(units.duration) ||
       (general.checkForUpdates !== undefined && typeof general.checkForUpdates !== 'boolean') ||
       (developer.cacheDiagnostics !== undefined && typeof developer.cacheDiagnostics !== 'boolean') ||
-      (developer.placesDiagnostics !== undefined && typeof developer.placesDiagnostics !== 'boolean')) {
+      (developer.placesDiagnostics !== undefined && typeof developer.placesDiagnostics !== 'boolean') ||
+      (developer.applicationLogging !== undefined && typeof developer.applicationLogging !== 'boolean')) {
     throw new Error('Einstellungen enthalten ungültige Werte.')
   }
   return {
@@ -81,7 +83,11 @@ export function parseSettings(value: unknown): Settings {
     start: { layerId: start.layerId, overlayIds: [...start.overlayIds], latitude: start.latitude, longitude: start.longitude, zoom: start.zoom },
     units: { distance: units.distance, elevation: units.elevation, duration: units.duration },
     general: { checkForUpdates: general.checkForUpdates === undefined ? DEFAULT_SETTINGS.general.checkForUpdates : general.checkForUpdates },
-    developer: { cacheDiagnostics: developer.cacheDiagnostics === true, placesDiagnostics: developer.placesDiagnostics === true },
+    developer: {
+      cacheDiagnostics: developer.cacheDiagnostics === true,
+      placesDiagnostics: developer.placesDiagnostics === true,
+      applicationLogging: developer.applicationLogging === true,
+    },
   }
 }
 

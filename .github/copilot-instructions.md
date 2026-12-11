@@ -58,6 +58,12 @@ Mapvento is a locally installable, cross-platform open-source application for cr
 - Do not include API keys, credentials, or private data in the source code.
 - Add providers only when their URL, attribution, terms of use, and any API key requirements have been clarified.
 - Handle errors visibly; do not use silent success fallbacks except for the explicitly intended routing fallback.
+- For every implementation, assess each new or changed error, exception,
+  warning, and message for application logging. Log errors and technically
+  relevant warnings with useful context through the existing JavaScript or
+  Rust logging mechanism; exclude expected cancellations and routine status
+  messages. Preserve opt-in behavior and avoid sensitive data. See
+  `docs/architecture.md` under "Application logging" for platform behavior.
 - Version project files and normalize them backward-compatibly when the data model changes.
 - Interactive map and profile features must work with the mouse, keyboard, and relevant edge positions.
 - Validate Tauri and web development separately: `npm run build`, `npm run lint`; build Tauri only when the Rust toolchain is available.

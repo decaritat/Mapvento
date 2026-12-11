@@ -1,4 +1,5 @@
 import L from 'leaflet'
+import { recordApplicationIssue } from '../desktop/applicationLogging'
 import { tileCache, TileCacheStorageError } from './tileCache'
 
 export class CachedTileLayer extends L.TileLayer {
@@ -29,6 +30,7 @@ export class CachedTileLayer extends L.TileLayer {
       .catch((error: unknown) => {
         if (resource.controller.signal.aborted) return
         if (error instanceof TileCacheStorageError) {
+          recordApplicationIssue(error.message, `tile-cache:${this.layerId}`, 'WARN')
           this.report(`Kachelcache nicht verfügbar: ${error.message}. Der HTTP-Cache des Browsers wird verwendet.`)
           image.src = this.getTileUrl(coords)
           return

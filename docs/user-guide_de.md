@@ -3,9 +3,7 @@
 Mapvento ist ein Routenplaner für Wander- und Radtouren. Mit dieser Anleitung
 lernst du die wichtigsten Arbeitsabläufe, Kartenwerkzeuge und Einstellungen
 kennen. Die Screenshots zeigen eine Beispielroute und eine Beispielmessung;
-die angezeigten Werte und Karteninhalte sind keine Tourenempfehlung. Die
-UI-Screenshots stammen aus der Browseransicht unter Linux; native Dateidialoge
-können je Plattform anders aussehen.
+die angezeigten Werte und Karteninhalte sind keine Tourenempfehlung.
 
 ## Installation und Start
 
@@ -263,6 +261,11 @@ Diese Kartenansicht und Layer werden beim nächsten Programmstart verwendet:
 Diese Diagnoseoptionen sind für die Analyse von Problemen gedacht und
 standardmäßig ausgeschaltet:
 
+- **Anwendungslogging:** Protokolliert Fehler und relevante Warnungen für
+  JavaScript und Rust. Auf dem Desktop werden Logs automatisch gespeichert,
+  rotiert und über **Logdateien exportieren** exportiert. Im Browser erscheinen
+  Einträge nur in der Entwicklerkonsole. Die Option ist standardmäßig aus und
+  bleibt nach dem Neustart gespeichert.
 - **Cache-Diagnose:** Zeichnet Kachel-Ladevorgänge bis zum Schließen der
   Anwendung im Arbeitsspeicher auf. Im Cache-Dialog kannst du eine Messung
   starten, stoppen, speichern oder Messungen zum Vergleich laden.
@@ -271,10 +274,13 @@ standardmäßig ausgeschaltet:
 
 Die Overpass-Diagnose enthält laut App keine Kartenkoordinaten, URLs oder
 Ortsdaten. Cache-Diagnosen enthalten keine Kartenkoordinaten, URLs oder
-Projektdaten. Prüfe Diagnose-Dateien vor dem Weitergeben trotzdem auf Inhalte,
-die du nicht teilen möchtest.
+Projektdaten. Anwendungslogs bereinigen bekannte Zugangsdaten, Koordinaten,
+URL-Parameter und lokale Benutzerpfade soweit möglich. Technische
+Fehlermeldungen können dennoch sensible Angaben enthalten. Prüfe exportierte
+Logs vor dem Weitergeben; **Logdateien löschen** entfernt die gespeicherten
+Logs nach Bestätigung.
 
-![Entwicklungseinstellungen für optionale Diagnosen](images/mapvento-development-settings_de.png)
+![Entwicklungseinstellungen für optionale Diagnosen in der Browseransicht unter Windows 11](images/mapvento-development-settings_de.png)
 
 ## Cache verwalten
 

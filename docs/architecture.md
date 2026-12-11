@@ -11,6 +11,30 @@ map lifecycle are confined to the map integration; route and project models
 and calculations live in domain modules. File operations use an adapter that
 supports Tauri and browser environments.
 
+## Application logging
+
+Optional application logging is controlled by the persisted developer setting
+`developer.applicationLogging` and is off by default. In the browser, errors
+and reported application problems are written to the developer console. On
+Tauri, JavaScript records are sent to the Rust logging command, while native
+Rust warnings and errors use the same file writer. The log is UTF-8 text with
+ISO-8601 timestamps and one physical line per entry. Desktop logs are stored in
+Tauri's application log directory, coordinated between processes with a file
+lock, and rotated to one current file plus three older files of up to about
+5 MiB. Export combines the retained files chronologically; deletion advances a
+shared generation so active instances start new log sections on their next
+entry.
+
+The logger redacts common credential labels, URL query strings, decimal
+coordinate pairs, and the current user's home directory where recognized.
+This is best-effort sanitization, not a guarantee that exported logs contain no
+sensitive data. A startup entry records the available operating-system,
+runtime, build, and application-version information. Logging begins only once
+the persisted setting has been loaded; earlier initialization failures and hard
+process crashes are not guaranteed to be captured. Windows desktop builds
+attach to an existing parent console when available; launching from a shortcut
+does not open a new console.
+
 ## Map layers and tile cache
 
 Base layers and overlays are configured in

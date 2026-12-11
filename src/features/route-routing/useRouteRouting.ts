@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { getRouteCoordinates, type Coordinate, type ProjectFile, type Route } from '../../domain/routeModel'
 import { describeRoutingError, requestRouteGeometry } from '../../domain/routing'
+import { recordApplicationIssue } from '../../integrations/desktop/applicationLogging'
 
 type RoutingResult = {
   coordinates: Coordinate[]
@@ -130,6 +131,7 @@ export function useRouteRouting(
         (geometry) => finish({ ...geometry, routingState: 'ready' }),
         (error: unknown) => {
           if (job.controller.signal.aborted) return
+          recordApplicationIssue(error instanceof Error ? error.message : String(error), 'route-routing')
           finish({
             coordinates: getRouteCoordinates(route),
             routingState: 'fallback',

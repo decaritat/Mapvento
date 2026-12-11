@@ -7,5 +7,11 @@ commands.allow = [
   "open_project_file",
   "save_project_file",
   "save_image_exports",
-  "exit_app"
+  "exit_app",
+  "configure_application_logging",
+  "write_application_log",
+  "get_application_log_info",
+  "export_application_logs",
+  "delete_application_logs",
+  "take_application_log_error"
 ]
