@@ -79,13 +79,14 @@ describe('project file adapters', () => {
   it('uses the Tauri commands for desktop open, save, and text export', async () => {
     tauriState.active = true
     vi.mocked(invoke)
-      .mockResolvedValueOnce({ path: 'C:\\routes\\tour.json', content: '{"name":"Tour"}' })
-      .mockResolvedValueOnce('C:\\routes\\tour.json')
-      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce({ path: 'C:\\routes\\tour.json', content: '{"name":"Tour"}', directory: 'C:\\routes' })
+      .mockResolvedValueOnce({ path: 'C:\\routes\\tour.json', directory: 'C:\\routes' })
+      .mockResolvedValueOnce({ path: 'C:\\routes\\tour.gpx', directory: 'C:\\routes' })
 
     await expect(openProjectFile()).resolves.toEqual({
       content: '{"name":"Tour"}',
       file: { kind: 'desktop', path: 'C:\\routes\\tour.json' },
+      directory: 'C:\\routes',
     })
     await expect(saveProjectFile('tour.mapvento.json', '{"name":"Tour"}', {
       kind: 'desktop',
@@ -93,16 +94,20 @@ describe('project file adapters', () => {
     }, false)).resolves.toEqual({
       file: { kind: 'desktop', path: 'C:\\routes\\tour.json' },
       downloadStarted: false,
+      directory: 'C:\\routes',
     })
-    await expect(saveTextFile('tour.gpx', '<gpx/>', 'application/gpx+xml')).resolves.toBeUndefined()
+    await expect(saveTextFile('tour.gpx', '<gpx/>', 'application/gpx+xml')).resolves.toBe('C:\\routes')
     expect(invoke).toHaveBeenNthCalledWith(2, 'save_project_file', {
       filename: 'tour.mapvento.json',
       content: '{"name":"Tour"}',
       path: 'C:\\routes\\tour.json',
+      currentProjectPath: 'C:\\routes\\tour.json',
     })
     expect(invoke).toHaveBeenNthCalledWith(3, 'save_text_file', {
       filename: 'tour.gpx',
       content: '<gpx/>',
+      directory: null,
+      projectPath: null,
     })
   })
 

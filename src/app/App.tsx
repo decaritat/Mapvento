@@ -510,7 +510,8 @@ function App() {
     if (routeCreationMode === 'new') {
       createRoute()
     } else {
-      importInput.current?.click()
+      if (isTauri()) void importDesktopGpx()
+      else importInput.current?.click()
     }
   }
 
@@ -557,7 +558,9 @@ function App() {
     newProject,
     openProject,
     importGpx,
+    importDesktopGpx,
     importProject,
+    getExportContext,
   } = useProjectFiles({
     project, activeRoute, setProject, setLayerId, setNotice, reportProblem,
     onProjectReplaced: () => setProjectGeneration((generation) => generation + 1),
@@ -1126,6 +1129,7 @@ function App() {
         layerId={layerId}
         places={osmPlaces.visiblePlaces}
         units={settings.units}
+        getExportContext={() => getExportContext('image')}
         onClose={() => setImageExportRoute(null)}
       />}
       </div>

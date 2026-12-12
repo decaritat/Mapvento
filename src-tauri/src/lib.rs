@@ -20,6 +20,7 @@ pub fn run() {
       file_operations::save_image_exports,
       file_operations::save_text_file,
       file_operations::open_project_file,
+      file_operations::open_gpx_file,
       file_operations::save_project_file,
       application_logging::configure_application_logging,
       application_logging::write_application_log,

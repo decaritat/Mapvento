@@ -24,7 +24,7 @@ export type ProjectFileReference =
   | { kind: 'browser'; handle: BrowserProjectHandle }
 
 export type OpenProjectFileResult =
-  | { content: string; file: ProjectFileReference }
+  | { content: string; file: ProjectFileReference; directory?: string }
   | null
   | 'fallback'
 
@@ -32,11 +32,11 @@ export async function readTextFile(file: Pick<File, 'text'>) {
   return file.text()
 }
 
-export async function saveTextFile(filename: string, content: string, type: string) {
+export async function saveTextFile(filename: string, content: string, type: string, directory: string | null = null, projectPath: string | null = null) {
   if (isTauri()) {
-    const saved = await invoke<boolean>('save_text_file', { filename, content })
+    const saved = await invoke<{ path: string; directory: string } | null>('save_text_file', { filename, content, directory, projectPath })
     if (!saved) throw new DOMException('Save cancelled', 'AbortError')
-    return
+    return saved.directory
   }
 
   const savePicker = (window as FilePickerWindow).showSaveFilePicker
@@ -68,16 +68,17 @@ export async function saveProjectFile(
   content: string,
   currentFile: ProjectFileReference | null,
   saveAs: boolean,
-): Promise<{ file: ProjectFileReference | null; downloadStarted: boolean }> {
+): Promise<{ file: ProjectFileReference | null; downloadStarted: boolean; directory?: string }> {
   let selectedFile = saveAs ? null : currentFile
   if (isTauri()) {
-    const path = await invoke<string | null>('save_project_file', {
+    const saved = await invoke<{ path: string; directory: string } | null>('save_project_file', {
       filename,
       content,
       path: selectedFile?.kind === 'desktop' ? selectedFile.path : null,
+      currentProjectPath: currentFile?.kind === 'desktop' ? currentFile.path : null,
     })
-    if (!path) throw new DOMException('Save cancelled', 'AbortError')
-    return { file: { kind: 'desktop', path }, downloadStarted: false }
+    if (!saved) throw new DOMException('Save cancelled', 'AbortError')
+    return { file: { kind: 'desktop', path: saved.path }, directory: saved.directory, downloadStarted: false }
   }
 
   let handle = selectedFile?.kind === 'browser' ? selectedFile.handle : null
@@ -100,10 +101,10 @@ export async function saveProjectFile(
   return { file: selectedFile, downloadStarted: true }
 }
 
-export async function openProjectFile(): Promise<OpenProjectFileResult> {
+export async function openProjectFile(directory: string | null = null): Promise<OpenProjectFileResult> {
   if (isTauri()) {
-    const opened = await invoke<{ path: string; content: string } | null>('open_project_file')
-    return opened ? { content: opened.content, file: { kind: 'desktop', path: opened.path } } : null
+    const opened = await invoke<{ path: string; content: string; directory: string } | null>('open_project_file', { directory })
+    return opened ? { content: opened.content, file: { kind: 'desktop', path: opened.path }, directory: opened.directory } : null
   }
 
   const picker = (window as FilePickerWindow).showOpenFilePicker
@@ -117,4 +118,8 @@ export async function openProjectFile(): Promise<OpenProjectFileResult> {
     content: await (await handle.getFile()).text(),
     file: { kind: 'browser', handle },
   }
+}
+
+export async function openDesktopGpxFile(directory: string | null) {
+  return invoke<{ path: string; content: string; directory: string } | null>('open_gpx_file', { directory })
 }
