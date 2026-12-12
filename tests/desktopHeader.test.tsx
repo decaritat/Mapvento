@@ -37,9 +37,9 @@ describe('desktop header', () => {
 
   it('uses the newly selected desktop path for subsequent saves and retains it after cancellation', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-    const results = ['/new/project.json', null, '/new/project.json']
+    const results = [{ path: '/new/project.json', directory: '/new' }, null, { path: '/new/project.json', directory: '/new' }]
     desktop.invoke.mockImplementation(async (command: string) => {
-      if (command === 'open_project_file') return { path: '/old/project.json', content: JSON.stringify(initialProject) }
+      if (command === 'open_project_file') return { path: '/old/project.json', directory: '/old', content: JSON.stringify(initialProject) }
       if (command === 'save_project_file') return results.shift()
       return undefined
     })
@@ -60,6 +60,39 @@ describe('desktop header', () => {
       await action('Projekt speichern')
       const saves = desktop.invoke.mock.calls.filter(([command]) => command === 'save_project_file')
       expect(saves.map(([, args]) => args.path)).toEqual([null, null, '/new/project.json'])
+      expect(saves.map(([, args]) => args.currentProjectPath)).toEqual(['/old/project.json', '/new/project.json', '/new/project.json'])
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
+  it('remembers the GPX import directory only after a valid import', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const xml = '<gpx><trk><name>Testtour</name><trkseg><trkpt lat="52" lon="13"/><trkpt lat="53" lon="14"/></trkseg></trk></gpx>'
+    const results = [
+      { path: '/bad/bad.gpx', directory: '/bad', content: 'invalid' },
+      { path: '/tracks/tour.gpx', directory: '/tracks', content: xml },
+      null,
+    ]
+    desktop.invoke.mockImplementation(async (command: string) => command === 'open_gpx_file' ? results.shift() : undefined)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const importRoute = async () => {
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Neue Route erstellen oder GPX importieren"]')!.click())
+      await act(async () => document.querySelector<HTMLInputElement>('input[name="route-creation-mode"][value="gpx"]')!.click())
+      await act(async () => Array.from(document.querySelectorAll<HTMLButtonElement>('.route-creation-dialog button'))
+        .find((button) => button.textContent?.includes('Weiter'))!.click())
+    }
+    try {
+      await act(async () => root.render(<App />))
+      await importRoute()
+      await importRoute()
+      await importRoute()
+      const imports = desktop.invoke.mock.calls.filter(([command]) => command === 'open_gpx_file')
+      expect(imports.map(([, args]) => args.directory)).toEqual([null, null, '/tracks'])
+      expect(container.textContent).toContain('Testtour')
     } finally {
       await act(async () => root.unmount())
       container.remove()
@@ -68,7 +101,7 @@ describe('desktop header', () => {
 
   it.each(['menu', 'window'])('protects unsaved changes on %s close, including an unfinished title edit', async (source) => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-    desktop.invoke.mockImplementation(async (command: string) => command === 'save_project_file' ? '/saved.json' : undefined)
+    desktop.invoke.mockImplementation(async (command: string) => command === 'save_project_file' ? { path: '/saved.json', directory: '/' } : undefined)
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
@@ -134,7 +167,7 @@ describe('desktop header', () => {
 
   it('keeps the window open if the draft changes while saving on close', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-    let finishSave!: (path: string) => void
+    let finishSave!: (value: { path: string; directory: string }) => void
     desktop.invoke.mockImplementation((command: string) => command === 'save_project_file'
       ? new Promise((resolve) => { finishSave = resolve }) : Promise.resolve())
     const container = document.createElement('div')
@@ -158,7 +191,7 @@ describe('desktop header', () => {
       expect(preventAgain).toHaveBeenCalledOnce()
       expect(desktop.invoke.mock.calls.filter(([command]) => command === 'save_project_file')).toHaveLength(1)
       await change('Spätere Änderung')
-      await act(async () => finishSave('/saved.json'))
+      await act(async () => finishSave({ path: '/saved.json', directory: '/' }))
       expect(desktop.invoke).not.toHaveBeenCalledWith('exit_app')
       expect(container.textContent).toContain('Das Projekt wurde während des Speicherns geändert.')
     } finally {
@@ -230,8 +263,8 @@ describe('desktop header', () => {
   it('saves to the existing desktop file only after the user chooses save', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     desktop.invoke.mockImplementation(async (command: string) => {
-      if (command === 'open_project_file') return { path: '/chosen/project.json', content: JSON.stringify(initialProject) }
-      if (command === 'save_project_file') return '/chosen/project.json'
+      if (command === 'open_project_file') return { path: '/chosen/project.json', directory: '/chosen', content: JSON.stringify(initialProject) }
+      if (command === 'save_project_file') return { path: '/chosen/project.json', directory: '/chosen' }
       return undefined
     })
     const container = document.createElement('div')
@@ -314,8 +347,8 @@ describe('desktop header', () => {
   it('saves an edited opened project to its existing desktop path before creating a new project', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     desktop.invoke.mockImplementation(async (command: string) => {
-      if (command === 'open_project_file') return { path: '/chosen/project.json', content: JSON.stringify({ ...initialProject, name: 'Datei' }) }
-      if (command === 'save_project_file') return '/chosen/project.json'
+      if (command === 'open_project_file') return { path: '/chosen/project.json', directory: '/chosen', content: JSON.stringify({ ...initialProject, name: 'Datei' }) }
+      if (command === 'save_project_file') return { path: '/chosen/project.json', directory: '/chosen' }
       return undefined
     })
     const container = document.createElement('div')

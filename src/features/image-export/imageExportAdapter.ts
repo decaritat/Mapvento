@@ -1,4 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import type { ExportContext } from '../project-files/dialogHistory'
 
 export type ImageExportFile = { filename: string; blob: Blob }
 
@@ -120,16 +121,20 @@ function blobToBase64(blob: Blob) {
 export async function saveImageExports(
   filenames: string[],
   createFiles: () => Promise<ImageExportFile[]>,
+  context?: ExportContext,
 ) {
   if (isTauri()) {
     const files = await createFiles()
-    const saved = await invoke<boolean>('save_image_exports', {
+    const directory = await invoke<string | null>('save_image_exports', {
       files: await Promise.all(files.map(async ({ filename, blob }) => ({
         filename,
         data: await blobToBase64(blob),
       }))),
+      directory: context?.directory ?? null,
+      projectPath: context?.projectPath ?? null,
     })
-    if (!saved) throw new DOMException('Save cancelled', 'AbortError')
+    if (!directory) throw new DOMException('Save cancelled', 'AbortError')
+    context?.remember(directory)
     return 'folder' as const
   }
 

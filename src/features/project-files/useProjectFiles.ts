@@ -1,9 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
+import { isTauri } from '@tauri-apps/api/core'
 import { parseGpx, toGpx } from '../../domain/gpx'
 import { initialProject, normalizeProject } from '../../domain/project'
 import type { ProjectFile, Route } from '../../domain/routeModel'
 import type { ExitChoice } from '../../components/exit/ExitDialog'
-import { openProjectFile, readTextFile, saveProjectFile, saveTextFile, type ProjectFileReference } from './projectFileAdapter'
+import { openDesktopGpxFile, openProjectFile, readTextFile, saveProjectFile, saveTextFile, type ProjectFileReference } from './projectFileAdapter'
+import { DialogHistory, type ExportKind } from './dialogHistory'
 
 function isAclDenied(error: unknown) {
   return String(error).includes('not allowed by ACL')
@@ -25,6 +27,9 @@ export function useProjectFiles({ project, activeRoute, setProject, setLayerId, 
   useLayoutEffect(() => { currentProject.current = project }, [project])
   const projectFile = useRef<ProjectFileReference | null>(null)
   const projectGeneration = useRef(0)
+  const historyRef = useRef<DialogHistory | null>(null)
+  if (!historyRef.current) historyRef.current = new DialogHistory(reportProblem)
+  const history = historyRef.current
   const openRequest = useRef(0)
   const saving = useRef(false)
   const pendingOpen = useRef<{
@@ -38,6 +43,18 @@ export function useProjectFiles({ project, activeRoute, setProject, setLayerId, 
     (projectToCheck: ProjectFile) => JSON.stringify(projectToCheck) !== savedProject.current,
     [],
   )
+
+  function getExportContext(kind: ExportKind) {
+    const projectPath = projectFile.current?.kind === 'desktop' ? projectFile.current.path : null
+    const generation = projectGeneration.current
+    return {
+      projectPath,
+      directory: isTauri() ? history.exportDirectory(kind, projectPath) : null,
+      remember: (directory: string) => {
+        if (projectGeneration.current === generation) history.rememberExport(kind, projectPath, directory)
+      },
+    }
+  }
 
   async function confirmBeforeReplace(
     projectToSave: ProjectFile,
@@ -75,11 +92,15 @@ export function useProjectFiles({ project, activeRoute, setProject, setLayerId, 
       return
     }
     try {
-      await saveTextFile(
+      const context = getExportContext('gpx')
+      const directory = await saveTextFile(
         `${route.name.toLowerCase().replaceAll(/[^a-z0-9]+/gi, '-') || 'route'}.gpx`,
         toGpx(route, project.points),
         'application/gpx+xml',
+        context.directory,
+        context.projectPath,
       )
+      if (directory) context.remember(directory)
       setNotice('GPX exportiert.')
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
@@ -97,6 +118,7 @@ export function useProjectFiles({ project, activeRoute, setProject, setLayerId, 
     }
     saving.current = true
     const generation = projectGeneration.current
+    const previousPath = projectFile.current?.kind === 'desktop' ? projectFile.current.path : null
     const serialized = JSON.stringify(projectToSave, null, 2)
     try {
       const filename = `${projectToSave.name.toLowerCase().replaceAll(/[^a-z0-9]+/gi, '-') || 'projekt'}.mapvento.json`
@@ -106,6 +128,9 @@ export function useProjectFiles({ project, activeRoute, setProject, setLayerId, 
         return false
       }
       localStorage.setItem('mapvento-project', serialized)
+      if (saved.file?.kind === 'desktop' && saved.directory) {
+        history.savedProject(previousPath, saved.file.path, saved.directory)
+      }
       projectFile.current = saved.file
       savedProject.current = JSON.stringify(projectToSave)
       setNotice(saved.downloadStarted ? 'Projekt-Download gestartet.' : 'Projekt gespeichert.')
@@ -161,6 +186,7 @@ export function useProjectFiles({ project, activeRoute, setProject, setLayerId, 
       return false
     }
     projectFile.current = null
+    history.resetUnsaved()
     projectGeneration.current += 1
     openRequest.current += 1
     savedProject.current = JSON.stringify(next)
@@ -171,38 +197,55 @@ export function useProjectFiles({ project, activeRoute, setProject, setLayerId, 
     return true
   }
 
+  function applyGpx(content: string, generation: number) {
+    if (projectGeneration.current !== generation) return false
+    const parsed = parseGpx(content)
+    if (!parsed) {
+      reportProblem('Die GPX-Datei konnte nicht gelesen werden. Bitte eine gültige GPX-Datei auswählen.')
+      return false
+    }
+    const route = {
+      ...parsed.route,
+      editable: false,
+      description: parsed.route.description.slice(0, 180),
+    }
+    setProject((current) => ({
+      ...current,
+      routes: [...current.routes, route],
+      points: [...current.points, ...parsed.waypoints],
+      activeRouteId: route.id,
+    }))
+    const waypointNotice = parsed.waypoints.length
+      ? ` ${parsed.waypoints.length} GPX-Wegpunkt${parsed.waypoints.length === 1 ? '' : 'e'} als POI übernommen.`
+      : ''
+    const skippedWaypointNotice = parsed.skippedWaypoints
+      ? ` ${parsed.skippedWaypoints} ungültige GPX-Wegpunkte übersprungen.`
+      : ''
+    const message = `GPX schreibgeschützt importiert.${waypointNotice}${skippedWaypointNotice}`
+    if (parsed.skippedWaypoints) reportProblem(`${message} Bitte die Quelldatei prüfen.`)
+    else setNotice(message)
+    return true
+  }
+
   function importGpx(file: File) {
     const generation = projectGeneration.current
     readTextFile(file).then((content) => {
-      if (projectGeneration.current !== generation) return
-      const parsed = parseGpx(content)
-      if (!parsed) {
-        reportProblem('Die GPX-Datei konnte nicht gelesen werden. Bitte eine gültige GPX-Datei auswählen.')
-        return
-      }
-      const route = {
-        ...parsed.route,
-        editable: false,
-        description: parsed.route.description.slice(0, 180),
-      }
-      setProject((current) => ({
-        ...current,
-        routes: [...current.routes, route],
-        points: [...current.points, ...parsed.waypoints],
-        activeRouteId: route.id,
-      }))
-      const waypointNotice = parsed.waypoints.length
-        ? ` ${parsed.waypoints.length} GPX-Wegpunkt${parsed.waypoints.length === 1 ? '' : 'e'} als POI übernommen.`
-        : ''
-      const skippedWaypointNotice = parsed.skippedWaypoints
-        ? ` ${parsed.skippedWaypoints} ungültige GPX-Wegpunkte übersprungen.`
-        : ''
-      const message = `GPX schreibgeschützt importiert.${waypointNotice}${skippedWaypointNotice}`
-      if (parsed.skippedWaypoints) reportProblem(`${message} Bitte die Quelldatei prüfen.`)
-      else setNotice(message)
+      applyGpx(content, generation)
     }).catch(() => {
       if (projectGeneration.current === generation) reportProblem('Die GPX-Datei konnte nicht gelesen werden. Bitte eine gültige GPX-Datei auswählen.')
     })
+  }
+
+  async function importDesktopGpx() {
+    const generation = projectGeneration.current
+    try {
+      const opened = await openDesktopGpxFile(history.importDirectory())
+      if (opened && applyGpx(opened.content, generation)) history.rememberImport(opened.directory)
+    } catch (error) {
+      if (projectGeneration.current === generation) {
+        reportProblem(isAclDenied(error) ? unavailableFileDialog : `Die GPX-Datei konnte nicht geöffnet werden: ${String(error)}. Bitte erneut versuchen.`)
+      }
+    }
   }
 
   function loadProject(content: string, file: ProjectFileReference | null) {
@@ -215,16 +258,19 @@ export function useProjectFiles({ project, activeRoute, setProject, setLayerId, 
       openRequest.current += 1
       projectGeneration.current += 1
       projectFile.current = file
+      history.resetUnsaved()
       savedProject.current = JSON.stringify(normalizedProject)
       setProject(normalizedProject)
       onProjectReplaced?.()
       setLayerId(mapLayerId)
       if (warning) reportProblem(`Projekt geöffnet. ${warning} Bitte die Kartenauswahl prüfen.`)
       else setNotice('Projekt geöffnet.')
+      return true
     } catch {
       pendingOpen.current = null
       openRequest.current += 1
       reportProblem('Die Projektdatei konnte nicht gelesen werden. Bitte eine gültige Projektdatei auswählen.')
+      return false
     }
   }
 
@@ -270,9 +316,11 @@ export function useProjectFiles({ project, activeRoute, setProject, setLayerId, 
       isCurrent()
     pendingOpen.current = { request, generation, projectSnapshot, isCurrent }
     try {
-      const opened = await openProjectFile()
+      const opened = await openProjectFile(isTauri() ? history.projectDirectory() : null)
       if (opened === 'fallback') fallback()
-      else if (opened && isOpenCurrent()) loadProject(opened.content, opened.file)
+      else if (opened && isOpenCurrent()) {
+        if (loadProject(opened.content, opened.file) && opened.directory) history.rememberProject(opened.directory)
+      }
       else if (!opened && request === openRequest.current) pendingOpen.current = null
       else if (opened && request === openRequest.current) {
         pendingOpen.current = null
@@ -296,6 +344,8 @@ export function useProjectFiles({ project, activeRoute, setProject, setLayerId, 
     newProject,
     openProject,
     importGpx,
+    importDesktopGpx,
     importProject,
+    getExportContext,
   }
 }

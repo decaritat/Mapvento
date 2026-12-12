@@ -127,10 +127,22 @@ editable routes. File operations are adapted for Tauri's native dialogs,
 browser file-system pickers, or a browser download fallback when a picker is
 unavailable.
 
+On desktop, dialog locations are stored locally, separately from project
+files. Project opening and GPX import each remember their last successful
+directory. GPX and image exports remember separate directories per project
+file path; an unsaved project keeps these in memory until its first save.
+Save As copies the export locations to the new project path. Missing export
+directories fall back to the project directory, then the user's home
+directory; unsaved projects and first-use project-open and GPX-import dialogs
+start in the home directory.
+The browser's file-selection behavior is unchanged.
+
 Implementation: [`project.ts`](../src/domain/project.ts),
 [`gpx.ts`](../src/domain/gpx.ts),
 [`useProjectFiles.ts`](../src/features/project-files/useProjectFiles.ts), and
-[`projectFileAdapter.ts`](../src/features/project-files/projectFileAdapter.ts).
+[`projectFileAdapter.ts`](../src/features/project-files/projectFileAdapter.ts),
+[`dialogHistory.ts`](../src/features/project-files/dialogHistory.ts), and
+[`file_operations.rs`](../src-tauri/src/file_operations.rs).
 
 ## Image export
 

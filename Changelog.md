@@ -20,6 +20,7 @@ once released versions are maintained.
 
 ### Changed
 
+- Remember desktop file-dialog locations for projects, GPX imports, and per-project exports.
 - Darken OSM place details, unify dialog styling, and use switches for application settings.
 - Select routes without automatically moving the map.
 

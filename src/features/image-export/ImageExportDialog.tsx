@@ -12,6 +12,7 @@ import { imageExportFilename, exportImageSize, exportResolution, MAX_EXPORT_IMAG
 import { MapExportPreview, type ExportMode, type ExportOverlayOptions, type ExportViewport, type MapExportPreviewHandle } from './MapExportPreview'
 import { saveImageExports, type ImageExportFile } from './imageExportAdapter'
 import { recordApplicationIssue } from '../../integrations/desktop/applicationLogging'
+import type { ExportContext } from '../project-files/dialogHistory'
 import './ImageExportDialog.css'
 
 type Props = {
@@ -21,6 +22,7 @@ type Props = {
   layerId: string
   places: Place[]
   units: Units
+  getExportContext?: () => ExportContext
   onClose: () => void
 }
 
@@ -210,7 +212,7 @@ function getImageType(format: ImageFormat) {
   return format === 'jpg' ? 'image/jpeg' : 'image/png'
 }
 
-export function ImageExportDialog({ project, route, sourceMap, layerId, places, units, onClose }: Props) {
+export function ImageExportDialog({ project, route, sourceMap, layerId, places, units, getExportContext, onClose }: Props) {
   const [mode, setMode] = useState<ExportMode>('current')
   const [format, setFormat] = useState<ImageFormat>('png')
   const [overlays, setOverlays] = useState(INITIAL_OVERLAYS)
@@ -354,7 +356,7 @@ export function ImageExportDialog({ project, route, sourceMap, layerId, places, 
       ...(exportElevation ? [imageExportFilename(route.name, date, '_Elevation', extension)] : []),
     ]
     try {
-      const saveMode = await saveImageExports(filenames, () => createImageFiles(filenames))
+      const saveMode = await saveImageExports(filenames, () => createImageFiles(filenames), getExportContext?.())
       if (saveMode === 'download') {
         setMessage('Der Browser hat die Bilder in den eingestellten Download-Ordner gelegt.')
       } else {
