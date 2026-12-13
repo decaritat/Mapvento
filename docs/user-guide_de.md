@@ -28,13 +28,29 @@ Links findest du Projektname, Beschreibung und Routenliste. Rechts liegt die
 Karte mit ihren Werkzeugen. Unter der Karte zeigt das Höhenprofil die
 Statistiken der aktiven Route.
 
-Die Bildschirmfotos zeigen die Browseransicht unter Linux Mint.
+![Arbeitsbereich mit nummerierten Bedienelementen](images/mapvento-workspace_de.png)
 
-![Mapvento mit einer berechneten Beispiel-Wanderroute und ihren Statistiken](images/mapvento-route-planning_de.png)
+1. **Hauptmenü:** Projekte öffnen und speichern, Einstellungen, Cache, Info.
+2. **Stiftsymbol:** Projektname und -beschreibung bearbeiten.
+3. **Seitenleiste verkleinern:** Blendet die Seitenleiste aus, damit die Karte
+   mehr Platz hat.
+4. **+ neben Routen:** Neue Route erstellen oder GPX-Datei importieren.
+5. **Routenliste:** Jede Route hat einen eigenen Eintrag. Die aktive Route ist
+   hervorgehoben.
+6. **Werkzeugleiste der Karte:** Suche, Kartenlayer, Orte, Bearbeitung und
+   Messen (siehe [Karte und Kartenwerkzeuge](#karte-und-kartenwerkzeuge)).
+7. **Höhenprofil ausklappen:** Zeigt Statistiken und Höhenverlauf der aktiven
+   Route.
 
 ## Erste Route planen
 
-1. Wähle **+** neben **Routen** und dann **Neue Route erstellen**.
+1. Wähle **+** neben **Routen**, dann **Neue Route erstellen** und
+   **Weiter**.
+
+   ![Dialog zum Erstellen einer Route oder zum GPX-Import](images/mapvento-new-route_de.png)
+
+   (1) **+** öffnet den Dialog, (2) **Neue Route erstellen**, (3) **GPX-Datei
+   importieren**, (4) **Weiter** bestätigt die Auswahl.
 2. Klicke mindestens zwei Punkte auf der Karte. Mapvento verbindet sie über
    den öffentlichen Dienst BRouter mit einer berechneten Wander- oder
    Fahrradroute. Weitere Klicks fügen Zwischenpunkte hinzu.
@@ -42,6 +58,12 @@ Die Bildschirmfotos zeigen die Browseransicht unter Linux Mint.
    angezeigt. Wenn BRouter nicht erreichbar ist oder keine Route findet,
    bleibt eine direkte Verbindung als sichtbarer Fallback bestehen. Über die
    Fehlermeldung kannst du die Berechnung erneut versuchen.
+
+   ![Beispielroute mit nummerierten Routenpunkten](images/mapvento-first-route_de.png)
+
+   (1) **Routenbearbeitung** ist aktiv. Auf der Beispielroute sind
+   (2) der Start, (3) und (4) zwei Zwischenpunkte und (5) das Ziel markiert.
+   Weitere Zwischenpunkte liegen entlang der Route.
 4. Bearbeite Projektname und -beschreibung über das Stiftsymbol neben dem
    Projektnamen. Die Beschreibung darf bis zu 180 Zeichen lang sein.
 5. Speichere das Projekt im Hauptmenü mit **Projekt speichern** oder
@@ -54,6 +76,12 @@ Die Bildschirmfotos zeigen die Browseransicht unter Linux Mint.
 - **Punkt hinzufügen:** Bei aktiver **Routenbearbeitung** auf die Karte
   klicken.
 - **Punkt verschieben:** Einen Routenpunkt ziehen.
+
+  ![Routenpunkt wird gezogen](images/mapvento-route-drag_de.png)
+
+  (1) Routenpunkt mit gedrückter Maustaste greifen, (2) an die neue Position
+  ziehen und dort loslassen.
+
 - **Punkt auf der Linie einfügen:** Auf die bestehende Route klicken.
 - **Punkt löschen:** Punkt auswählen und **Entf** drücken oder ihn mit der
   rechten Maustaste öffnen und **Routenpunkt löschen** wählen.
@@ -77,10 +105,19 @@ Für die Berechnung wird eine Internetverbindung benötigt.
 
 ### Routeneigenschaften
 
-Öffne über **⋮** an einer Route die **Eigenschaften**. Für bearbeitbare Routen
-kannst du Name, Beschreibung, Typ und Farbe einstellen. Als Routentyp stehen
-**Wandern** und **Radfahren** zur Verfügung. Die Routenfarbe lässt sich über
-Farbflächen oder eine eigene Farbe wählen.
+![Menü ⋮ einer Route](images/mapvento-route-menu_de.png)
+
+Öffne über **⋮** an einer Route die **Eigenschaften**: (1) Eigenschaften,
+(2) Als Bild exportieren, (3) GPX exportieren, (4) Route entfernen.
+
+![Dialog Routeneigenschaften](images/mapvento-route-properties_de.png)
+
+Im Dialog stellst du (1) Name, (2) Beschreibung, (3) Routentyp, (4) Farbe und
+(5) Abstandsmarker ein; (6) **Übernehmen** speichert die Eingaben.
+
+Für bearbeitbare Routen kannst du Name, Beschreibung, Typ und Farbe einstellen.
+Als Routentyp stehen **Wandern** und **Radfahren** zur Verfügung. Die
+Routenfarbe lässt sich über Farbflächen oder eine eigene Farbe wählen.
 
 **Abstandsmarker** zeigen Entfernungen entlang der Route an. Ihre Abstände
 können sich automatisch an den Kartenmaßstab anpassen oder manuell festgelegt
@@ -91,15 +128,36 @@ Meilen, wenn diese Einheit eingestellt ist).
 
 Die senkrechte Werkzeugleiste am Kartenrand bietet:
 
-| Werkzeug | Funktion |
-| --- | --- |
-| **Ort suchen** | Sucht Städte, Orte oder Sehenswürdigkeiten. Wähle ein Ergebnis, um die Karte dorthin zu bewegen. |
-| **Kartenlayer** | Wählt die Basiskarte und optionale Kartenebenen aus. |
-| **OSM-Orte und Filter** | Zeigt ausgewählte Orte aus OpenStreetMap an. |
-| **Karte verschieben** | Verschiebt die Karte, ohne Route oder Punkte zu bearbeiten. |
-| **Routenbearbeitung** | Fügt Routenpunkte hinzu und ermöglicht die Routenbearbeitung. |
-| **Punkt / POI setzen** | Erstellt einen eigenen Punkt von Interesse auf der Karte. |
-| **Entfernung messen** | Misst Entfernung und Richtung zwischen zwei Kartenpunkten. |
+![Werkzeugleiste der Karte mit Nummerierung](images/mapvento-map-tools_de.png)
+
+| Nr. | Werkzeug | Funktion |
+| --- | --- | --- |
+| 1 | **Ort suchen** | Sucht Städte, Orte oder Sehenswürdigkeiten. Wähle ein Ergebnis, um die Karte dorthin zu bewegen. |
+| 2 | **Kartenlayer** | Wählt die Basiskarte und optionale Kartenebenen aus. |
+| 3 | **OSM-Orte und Filter** | Zeigt ausgewählte Orte aus OpenStreetMap an. |
+| 4 | **Karte verschieben** | Verschiebt die Karte, ohne Route oder Punkte zu bearbeiten. |
+| 5 | **Routenbearbeitung** | Fügt Routenpunkte hinzu und ermöglicht die Routenbearbeitung. |
+| 6 | **Punkt / POI setzen** | Erstellt einen eigenen Punkt von Interesse auf der Karte. |
+| 7 | **Entfernung messen** | Misst Entfernung und Richtung zwischen zwei Kartenpunkten. |
+
+### Ort suchen
+
+![Ortssuche mit Ergebnisliste](images/mapvento-search_de.png)
+
+1. **Ort suchen** öffnen.
+2. Stadt, Ort oder Sehenswürdigkeit eingeben.
+3. **Suchen** wählen.
+4. Ein Ergebnis anklicken: Die Karte springt dorthin.
+5. **×** schließt die Suche.
+
+### Kartenlayer
+
+![Kartenlayer-Panel](images/mapvento-layers_de.png)
+
+1. **Kartenlayer** öffnen.
+2. **Basiskarte** wählen (immer genau eine).
+3. Optionale **Kartenebenen** einblenden.
+4. **×** schließt das Panel.
 
 Die Basiskarten sind **OpenStreetMap Carto** und **OpenTopoMap**. Als
 Kartenebenen können **Wanderwege** und **Fahrradrouten** eingeblendet werden.
@@ -109,30 +167,21 @@ kannst du sie zusätzlich in den Einstellungen festlegen.
 Der Maßstab steht unten links. Die Karte ist nach Norden ausgerichtet und
 kann derzeit nicht gedreht werden; ein Nordpfeil wird auf ihr nicht angezeigt.
 
-### Entfernung messen
-
-Aktiviere das Lineal und klicke auf den Startpunkt. Bereits beim Bewegen der
-Maus erscheinen die Verbindung, die Entfernung und der Azimut. Der zweite Klick
-fixiert den Endpunkt; ein weiterer Klick beginnt eine neue Messung. Der Azimut
-wird von Norden im Uhrzeigersinn gemessen. Ein Kompass am Startpunkt
-veranschaulicht den Winkel; sein blauer Bogen reicht von Norden bis zur
-gemessenen Richtung. Die Entfernung folgt dem kürzesten
-Weg auf einem Kugelmodell und kann von einer Ellipsoidberechnung abweichen.
-Bei gleichen oder genau gegenüberliegenden Punkten ist der Azimut nicht
-eindeutig und wird als „–“ angezeigt.
-
-![Beispielmessung mit Entfernung, Azimut und Kompass am Startpunkt in der Browseransicht unter Linux](images/mapvento-measurement_de.png)
-
-Mit der Tastatur die Karte fokussieren und mit den Pfeiltasten verschieben;
-die Zielmarkierung zeigt auf die Kartenmitte. Enter setzt die Messpunkte.
-Escape löscht die Messung, lässt das Lineal aber aktiv. Ein anderes Werkzeug
-oder ein Projektwechsel entfernt die Messung ebenfalls. Sie wird nicht
-gespeichert und verändert weder Routen noch Punkte.
 
 ### Orte und POIs
 
 Die Ortssuche verwendet Nominatim. Im **OSM-Orte**-Panel kannst du nach
 Ortstypen filtern und Kategorien gesammelt ein- oder ausschalten:
+
+![OSM-Orte-Panel mit Kategorien](images/mapvento-places_de.png)
+
+1. **OSM-Orte und Filter** öffnen.
+2. Kategorie (z. B. **Wasser**) mit ihren Ortstypen.
+3. **Alle auswählen** schaltet die ganze Kategorie ein.
+4. Einzelne Ortstypen per Kontrollkästchen ein- oder ausschalten.
+5. **Orte laden** lädt die ausgewählten Ortstypen. Dafür muss mindestens ein
+   Ortstyp ausgewählt sein.
+6. **×** schließt das Panel.
 
 - **Wasser:** Wasserquellen, Trinkwasser
 - **Unterkunft:** Schutzhütten, Campingplätze, Berghütten, Wildnishütten,
@@ -157,10 +206,36 @@ Wasser, Unterkunft, Info, Essen und Trinken, Service, Transport und Hilfe,
 darunter zum Beispiel Quellen, Aussichtspunkte, Restaurants, Bahnhöfe,
 Apotheken und Erste Hilfe. GPX-Wegpunkte sind schreibgeschützt.
 
+![Dialog POI anlegen](images/mapvento-poi_de.png)
+
+Eigenen POI anlegen: (1) **Punkt / POI setzen** aktivieren, (2) auf die Karte
+klicken, dann im Editor (3) Symbol wählen, (4) Titel und (5) Beschreibung
+eingeben und (6) **Übernehmen**.
+
 Wenn ein POI-Symbol oder sein Name bei der aktuellen Zoomstufe eine sichtbare
 Route oder einen anderen POI überdeckt, richtet Mapvento Symbol und Namen
 automatisch neu aus. Der gespeicherte POI-Ort bleibt unverändert. Sobald keine
 Überdeckung mehr besteht, wird die normale Ausrichtung wiederhergestellt.
+
+### Entfernung messen
+
+Aktiviere das Lineal und klicke auf den Startpunkt. Bereits beim Bewegen der
+Maus erscheinen die Verbindung, die Entfernung und der Azimut. Der zweite Klick
+fixiert den Endpunkt; ein weiterer Klick beginnt eine neue Messung. Der Azimut
+wird von Norden im Uhrzeigersinn gemessen. Ein Kompass am Startpunkt
+veranschaulicht den Winkel; sein blauer Bogen reicht von Norden bis zur
+gemessenen Richtung. Die Entfernung folgt dem kürzesten
+Weg auf einem Kugelmodell und kann von einer Ellipsoidberechnung abweichen.
+Bei gleichen oder genau gegenüberliegenden Punkten ist der Azimut nicht
+eindeutig und wird als „–“ angezeigt.
+
+![Beispielmessung mit Entfernung, Azimut und Kompass am Startpunkt in der Browseransicht unter Linux](images/mapvento-measurement_de.png)
+
+Mit der Tastatur die Karte fokussieren und mit den Pfeiltasten verschieben;
+die Zielmarkierung zeigt auf die Kartenmitte. Enter setzt die Messpunkte.
+Escape löscht die Messung, lässt das Lineal aber aktiv. Ein anderes Werkzeug
+oder ein Projektwechsel entfernt die Messung ebenfalls. Sie wird nicht
+gespeichert und verändert weder Routen noch Punkte.
 
 ## Route analysieren und GPX verwenden
 
@@ -203,11 +278,15 @@ Kartendetails begrenzt. Bei fehlenden Kartenkacheln oder sehr großen Bildern
 ist vor dem Export eine Bestätigung erforderlich. Du wählst den Zielordner für
 die exportierten Bilder.
 
-![Bildexport mit Routenvorschau, Nordpfeil, Maßstab und Exportoptionen in der Browseransicht unter Windows 11](images/mapvento-image-export_de.png)
+![Bildexport mit Routenvorschau, Nordpfeil, Maßstab und Exportoptionen in der Browseransicht unter Linux](images/mapvento-image-export_de.png)
 
 ## Projekte und Hauptmenü
 
-Das Hauptmenü enthält:
+![Hauptmenü mit nummerierten Einträgen](images/mapvento-main-menu_de.png)
+
+Das Hauptmenü enthält: (1) Neues Projekt, (2) Projekt öffnen, (3) Projekt
+speichern, (4) Projekt speichern unter, (5) Einstellungen, (6) Cache
+verwalten, (7) Info.
 
 - **Neues Projekt**, **Projekt öffnen**, **Projekt speichern** und
   **Projekt speichern unter**
@@ -247,7 +326,7 @@ Diese Kartenansicht und Layer werden beim nächsten Programmstart verwendet:
 - **Aktuelle Kartenposition übernehmen:** Übernimmt Ausschnitt und Zoom der
   gerade geöffneten Karte
 
-![Start-Einstellungen mit Basiskarte, Overlays und Startposition in der Browseransicht unter Windows 11](images/mapvento-settings_de.png)
+![Start-Einstellungen mit Basiskarte, Overlays und Startposition in der Browseransicht unter Linux](images/mapvento-settings_de.png)
 
 ### Einheiten
 
@@ -282,7 +361,7 @@ Fehlermeldungen können dennoch sensible Angaben enthalten. Prüfe exportierte
 Logs vor dem Weitergeben; **Logdateien löschen** entfernt die gespeicherten
 Logs nach Bestätigung.
 
-![Entwicklungseinstellungen für optionale Diagnosen in der Browseransicht unter Windows 11](images/mapvento-development-settings_de.png)
+![Entwicklungseinstellungen für optionale Diagnosen in der Browseransicht unter Linux](images/mapvento-development-settings_de.png)
 
 ## Cache verwalten
 
@@ -296,8 +375,6 @@ enthält nur bereits besuchte Kartenausschnitte. Er stellt keine vollständige
 Offline-Karte bereit. Nach dem Löschen müssen Kacheln bei Bedarf erneut aus
 dem Internet geladen werden. Der separate OSM-Orte-Cache lässt sich im
 OSM-Orte-Panel löschen.
-
-![Filter für OpenStreetMap-Orte auf der Karte](images/mapvento-osm-places_de.png)
 
 ## Daten, Internet und Attribution
 

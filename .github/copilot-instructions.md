@@ -91,7 +91,7 @@ Mapvento is a locally installable, cross-platform open-source application for cr
   platform and distinguish browser views from native dialogs. Use English
   filenames with the `_de` suffix for the German guide and its images.
 - Preserve the example project
-  `docs/example_projects/fernwanderung-thueringen.mapvento.json` and its
+  `docs/example_projects/pfaelzer-weinsteig.mapvento.json` and its
   routes. Change them only when the user explicitly requests it; do not
   reconstruct an exact route from a screenshot without identifying it as an
   approximation.
