@@ -6,10 +6,20 @@ export type RouteType = 'hiking' | 'cycling'
 export type DistanceMarkerMode = 'auto' | 'manual'
 export type RouteVisibility = 'visible' | 'muted' | 'hidden'
 export type Coordinate = [number, number]
+export type RouteSegmentMode = 'routed' | 'straight'
 
 export type RouteNode = {
   id: string
   coordinate: Coordinate
+  segmentMode?: RouteSegmentMode
+}
+
+export type RouteSegmentCache = {
+  nodeId: string
+  key: string
+  coordinates: Coordinate[]
+  elevations?: number[]
+  error?: string
 }
 
 export type Route = {
@@ -28,6 +38,8 @@ export type Route = {
   timestamps?: Array<string | null>
   routingState?: 'idle' | 'loading' | 'ready' | 'fallback'
   routingError?: string
+  routingFailures?: Array<{ nodeId: string; message: string }>
+  routingSegments?: RouteSegmentCache[]
   showDistanceMarkers?: boolean
   distanceMarkerMode?: DistanceMarkerMode
   distanceMarkerStepKm?: number
@@ -58,7 +70,7 @@ export type MapPoint = {
 }
 
 export type ProjectFile = {
-  version: 2
+  version: 3
   name: string
   description: string
   routes: Route[]

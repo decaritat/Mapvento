@@ -813,6 +813,223 @@ describe('application interactions', () => {
     }
   })
 
+  it('switches segment tools, inserts with the active tool and changes a node mode', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    localStorage.setItem('mapvento-project', JSON.stringify({
+      ...initialProject,
+      routes: [{
+        ...initialProject.routes[0],
+        nodes: [{ id: 'one', coordinate: [13, 52] }, { id: 'two', coordinate: [14, 53] }],
+        geometry: [[13, 52], [14, 53]],
+        routingState: 'ready',
+      }],
+    }))
+    const mapSpy = vi.spyOn(L, 'map')
+    const write = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('showSaveFilePicker', vi.fn().mockResolvedValue({
+      createWritable: async () => ({ write, close: async () => {} }),
+    }))
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<App />))
+      await importStoredProject(container)
+      const map = mapSpy.mock.results[0].value
+      await act(async () => button(container, 'Gerade Linie').click())
+      await act(async () => map.fire('click', {
+        latlng: L.latLng(54, 15),
+        originalEvent: new MouseEvent('click'),
+      }))
+      expect(container.querySelector('[aria-label*="eingehender Abschnitt: Gerade Linie"]')).not.toBeNull()
+      await act(async () => button(container, 'Routenbearbeitung').click())
+      await act(async () => map.fire('click', {
+        latlng: L.latLng(55, 16),
+        originalEvent: new MouseEvent('click'),
+      }))
+      await act(async () => button(container, 'Gerade Linie').click())
+      let line: L.Polyline | undefined
+      map.eachLayer((layer: L.Layer) => {
+        if (layer instanceof L.Polyline && layer.options.interactive) line = layer
+      })
+      await act(async () => line!.fire('click', {
+        latlng: L.latLng(52.5, 13.5),
+        originalEvent: new MouseEvent('click'),
+      }))
+      let inserted: L.Marker | undefined
+      map.eachLayer((layer: L.Layer) => {
+        if (layer instanceof L.Marker && layer.getLatLng().lng === 13.5) inserted = layer
+      })
+      expect(inserted?.options.draggable).toBe(true)
+      const insertedElement = inserted!.getElement()!
+      await act(async () => insertedElement.focus())
+      expect(container.querySelector('.route-node-segment-label')?.textContent).toBe('Gerade Linie')
+      await act(async () => insertedElement.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'ContextMenu',
+        bubbles: true,
+      })))
+      expect(document.activeElement?.textContent).toContain('Wegen folgen')
+      await act(async () => document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+      })))
+      expect(document.activeElement).toBe(insertedElement)
+      await act(async () => insertedElement.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'F10',
+        shiftKey: true,
+        bubbles: true,
+      })))
+      const routed = Array.from(container.querySelectorAll<HTMLButtonElement>('.context-menu button'))
+        .find((item) => item.textContent?.includes('Wegen folgen'))!
+      await act(async () => routed.click())
+      expect(document.activeElement?.classList.contains('route-node-wrapper')).toBe(true)
+      await headerAction(container, 'Projekt speichern')
+      const saved = JSON.parse(write.mock.calls[0][0])
+      const nodes = saved.routes[0].nodes
+      expect(nodes).toHaveLength(5)
+      expect(nodes[1].segmentMode).toBe('routed')
+      expect(nodes[2].segmentMode).toBeUndefined()
+      expect(nodes[3].segmentMode).toBe('straight')
+      expect(nodes[4].segmentMode).toBeUndefined()
+      let deleted: L.Marker | undefined
+      map.eachLayer((layer: L.Layer) => {
+        if (layer instanceof L.Marker && layer.getLatLng().lng === 14) deleted = layer
+      })
+      await act(async () => deleted!.fire('contextmenu', {
+        originalEvent: new MouseEvent('contextmenu', { clientX: 100, clientY: 100 }),
+      }))
+      const deleteButton = Array.from(container.querySelectorAll<HTMLButtonElement>('.context-menu button'))
+        .find((item) => item.textContent?.includes('Routenpunkt löschen'))!
+      await act(async () => deleteButton.click())
+      await headerAction(container, 'Projekt speichern')
+      const afterDelete = JSON.parse(write.mock.calls.at(-1)![0]).routes[0].nodes
+      expect(afterDelete).toHaveLength(4)
+      expect(afterDelete[2].segmentMode).toBe('straight')
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
+  it.each(['Routenbearbeitung', 'Gerade Linie'])(
+    'dismisses a node menu on a map click without adding a point with %s',
+    async (tool) => {
+      vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+      vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+      localStorage.setItem('mapvento-project', JSON.stringify({
+        ...initialProject,
+        routes: [{
+          ...initialProject.routes[0],
+          nodes: [{ id: 'one', coordinate: [13, 52] }, { id: 'two', coordinate: [14, 53] }],
+          geometry: [[13, 52], [14, 53]],
+          routingState: 'ready',
+        }],
+      }))
+      const mapSpy = vi.spyOn(L, 'map')
+      const container = document.createElement('div')
+      document.body.append(container)
+      const root = createRoot(container)
+      try {
+        await act(async () => root.render(<App />))
+        await importStoredProject(container)
+        const map = mapSpy.mock.results[0].value
+        await act(async () => button(container, tool).click())
+        let marker: L.Marker | undefined
+        map.eachLayer((layer: L.Layer) => {
+          if (layer instanceof L.Marker && layer.getLatLng().lng === 14) marker = layer
+        })
+        await act(async () => marker!.fire('contextmenu', {
+          originalEvent: new MouseEvent('contextmenu', { clientX: 100, clientY: 100 }),
+        }))
+        expect(container.querySelector('.context-menu')).not.toBeNull()
+        await act(async () => {
+          map.getContainer().dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 200 }))
+        })
+        expect(container.querySelector('.context-menu')).toBeNull()
+        expect(container.querySelectorAll('.route-node')).toHaveLength(2)
+        await act(async () => map.fire('click', {
+          latlng: L.latLng(54, 15),
+          originalEvent: new MouseEvent('click'),
+        }))
+        expect(container.querySelectorAll('.route-node')).toHaveLength(3)
+      } finally {
+        await act(async () => root.unmount())
+        container.remove()
+      }
+    },
+  )
+
+  it('dismisses the node menu without activating a route line or another marker', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    localStorage.setItem('mapvento-project', JSON.stringify({
+      ...initialProject,
+      routes: [{
+        ...initialProject.routes[0],
+        nodes: [{ id: 'one', coordinate: [13, 52] }, { id: 'two', coordinate: [14, 53] }],
+        geometry: [[13, 52], [14, 53]],
+        routingState: 'ready',
+      }],
+    }))
+    const mapSpy = vi.spyOn(L, 'map')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<App />))
+      await importStoredProject(container)
+      const map = mapSpy.mock.results[0].value
+      const markerAt = (longitude: number) => {
+        let marker: L.Marker | undefined
+        map.eachLayer((layer: L.Layer) => {
+          if (layer instanceof L.Marker && layer.getLatLng().lng === longitude) marker = layer
+        })
+        return marker!
+      }
+      const openMenu = async () => {
+        await act(async () => markerAt(14).fire('contextmenu', {
+          originalEvent: new MouseEvent('contextmenu', { clientX: 100, clientY: 100 }),
+        }))
+        expect(container.querySelector('.context-menu')).not.toBeNull()
+      }
+      const click = async (target: Element) => {
+        await act(async () => {
+          target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+          target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }))
+          target.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
+        })
+      }
+      await openMenu()
+      let line: L.Polyline | undefined
+      map.eachLayer((layer: L.Layer) => {
+        if (layer instanceof L.Polyline && layer.options.interactive) line = layer
+      })
+      await click(line!.getElement()!)
+      expect(container.querySelector('.context-menu')).toBeNull()
+      expect(container.querySelectorAll('.route-node')).toHaveLength(2)
+
+      await openMenu()
+      await click(markerAt(13).getElement()!)
+      expect(container.querySelector('.context-menu')).toBeNull()
+      expect(container.querySelector('.route-node.selected')?.closest('.route-node-wrapper'))
+        .toBe(markerAt(14).getElement())
+
+      const selected = markerAt(14).getElement()!
+      await act(async () => {
+        selected.focus()
+        selected.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true }))
+      })
+      expect(container.querySelector('.context-menu')).not.toBeNull()
+      await click(map.getContainer())
+      expect(container.querySelector('.context-menu')).toBeNull()
+      expect(document.activeElement).toBe(markerAt(14).getElement())
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
   it('cancels a waypoint drag with Escape without changing the saved route', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('scrollTo', vi.fn())

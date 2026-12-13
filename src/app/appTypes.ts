@@ -1,4 +1,4 @@
-export type ToolMode = 'pan' | 'route' | 'point' | 'measure'
+export type ToolMode = 'pan' | 'route' | 'straight' | 'point' | 'measure'
 
 export type ErrorBanner = {
   title: string
@@ -10,7 +10,7 @@ export type ErrorBanner = {
 
 export type NodeSelection = { routeId: string; nodeId: string }
 
-export type NodeContextMenu = NodeSelection & { x: number; y: number }
+export type NodeContextMenu = NodeSelection & { x: number; y: number; keyboard?: boolean }
 
 export type PlaceSearchResult = {
   place_id: number

@@ -103,7 +103,7 @@ describe('project validation', () => {
 
   it('migrates version 1 and round-trips valid route visibility modes', () => {
     const old = { ...project, version: 1 }
-    expect(normalizeProject(old)).toMatchObject({ version: 2, routes: [{ id: route.id }] })
+    expect(normalizeProject(old)).toMatchObject({ version: 3, routes: [{ id: route.id }] })
     expect(normalizeProject(old).routes[0].visibility).toBeUndefined()
     for (const visibility of ['visible', 'muted', 'hidden']) {
       expect(normalizeProject({ ...project, routes: [{ ...route, visibility }] }).routes[0].visibility)
@@ -111,6 +111,59 @@ describe('project validation', () => {
     }
     expect(() => normalizeProject({ ...project, routes: [{ ...route, visibility: 'unknown' }] }))
       .toThrow('visibility')
+  })
+
+  it('migrates older projects and preserves valid segment modes', () => {
+    for (const version of [1, 2]) {
+      const restored = normalizeProject({
+        ...project,
+        version,
+        routes: [{ ...route, nodes: [route.nodes[0], { ...route.nodes[1], segmentMode: 'straight' }] }],
+      })
+      expect(restored.version).toBe(3)
+      expect(restored.routes[0].nodes[1].segmentMode).toBeUndefined()
+    }
+
+    const saved = {
+      ...project,
+      routes: [{
+        ...route,
+        nodes: [route.nodes[0], { ...route.nodes[1], segmentMode: 'straight' }],
+      }],
+    }
+    expect(roundTrip(normalizeProject(roundTrip(saved)))).toEqual(saved)
+    expect(() => normalizeProject({
+      ...project,
+      routes: [{ ...route, nodes: [route.nodes[0], { ...route.nodes[1], segmentMode: 'unknown' }] }],
+    })).toThrow('segmentMode')
+  })
+
+  it('validates persisted segment results and failures', () => {
+    const segment = { nodeId: 'node-2', key: 'segment-key', coordinates: [[13, 52], [14, 53]], elevations: [10, 20] }
+    const saved = {
+      ...project,
+      routes: [{
+        ...route,
+        routingSegments: [segment],
+        routingFailures: [{ nodeId: 'node-2', message: 'BRouter nicht erreichbar' }],
+      }],
+    }
+    expect(roundTrip(normalizeProject(roundTrip(saved)))).toEqual(saved)
+    expect(() => normalizeProject({
+      ...saved, routes: [{ ...saved.routes[0], routingSegments: [{ ...segment, elevations: [10] }] }],
+    })).toThrow('routingSegments')
+    expect(() => normalizeProject({
+      ...saved, routes: [{ ...saved.routes[0], routingSegments: [segment, segment] }],
+    })).toThrow('routingSegments')
+    expect(() => normalizeProject({
+      ...saved, routes: [{ ...saved.routes[0], routingFailures: [{ nodeId: 'missing', message: 'Fehler' }] }],
+    })).toThrow('routingFailures')
+    expect(() => normalizeProject({
+      ...saved, routes: [{ ...saved.routes[0], routingFailures: [
+        { nodeId: 'node-2', message: 'Fehler' },
+        { nodeId: 'node-2', message: 'Fehler' },
+      ] }],
+    })).toThrow('routingFailures')
   })
 
   it('rejects malformed or duplicate overlays and reports unavailable providers', () => {
@@ -192,7 +245,7 @@ describe('project validation', () => {
     null,
     'project',
     [],
-    { ...project, version: 3 },
+    { ...project, version: 4 },
     { ...project, version: '1' },
     { ...project, version: undefined },
     { ...project, name: null },

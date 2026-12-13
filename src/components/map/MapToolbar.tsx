@@ -8,7 +8,7 @@ import { PlacesControl } from './PlacesControl'
 import type { PlacesControlState } from '../../features/osm-places/useOsmPlaces'
 import type { Place } from '../../features/osm-places/places'
 
-type MapToolIconName = 'search' | 'pan' | 'route' | 'point' | 'measure'
+type MapToolIconName = 'search' | 'pan' | 'route' | 'straight' | 'point' | 'measure'
 function MapToolIcon({ name }: { name: MapToolIconName }) {
   if (name === 'search') {
     return (
@@ -30,9 +30,19 @@ function MapToolIcon({ name }: { name: MapToolIconName }) {
   if (name === 'route') {
     return (
       <svg viewBox="0 0 20 20" className="map-tool-icon" aria-hidden="true">
-        <path d="M4 14C5 6 15 6 16 14" strokeDasharray="1.5 2" />
-        <circle cx="4" cy="14" r="2" fill="currentColor" />
-        <circle cx="16" cy="14" r="2" fill="currentColor" />
+        <path d="M5 16C15 18 16 12 10 11S5 4 15 4" />
+        <circle cx="5" cy="16" r="1.5" fill="currentColor" />
+        <circle cx="15" cy="4" r="1.5" fill="currentColor" />
+      </svg>
+    )
+  }
+
+  if (name === 'straight') {
+    return (
+      <svg viewBox="0 0 20 20" className="map-tool-icon" aria-hidden="true">
+        <path d="M5 15 15 5" />
+        <circle cx="4" cy="16" r="2" fill="currentColor" />
+        <circle cx="16" cy="4" r="2" fill="currentColor" />
       </svg>
     )
   }
@@ -242,10 +252,22 @@ export function MapToolbar({ searchOpen, routePropertiesOpen, closeSearch, setSe
                 onClick={() => activateToolMode('route')}
                 aria-label="Routenbearbeitung"
                 aria-pressed={toolMode === 'route'}
-                data-tooltip="Routenbearbeitung"
-                title="Routenbearbeitung"
+                data-tooltip="Routenbearbeitung – Wegen folgen"
+                title="Routenbearbeitung – Wegen folgen"
               >
                 <MapToolIcon name="route" />
+              </button>
+              <button
+                type="button"
+                className={`map-tool-button ${toolMode === 'straight' ? 'active' : ''}`}
+                disabled={routePropertiesOpen}
+                onClick={() => activateToolMode('straight')}
+                aria-label="Gerade Linie"
+                aria-pressed={toolMode === 'straight'}
+                data-tooltip="Gerade Linie"
+                title="Gerade Linie"
+              >
+                <MapToolIcon name="straight" />
               </button>
               <button
                 type="button"

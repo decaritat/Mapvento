@@ -19,6 +19,7 @@ import { RouteEditor } from '../components/routes/RouteEditor'
 import { RouteCreationDialog } from '../components/routes/RouteCreationDialog'
 import { PointEditor } from '../components/points/PointEditor'
 import { MapToolbar } from '../components/map/MapToolbar'
+import { RouteNodeContextMenu } from '../components/map/RouteNodeContextMenu'
 import { ElevationProfile } from '../components/elevation-profile/ElevationProfile'
 import { SettingsDialog } from '../components/settings/SettingsDialog'
 import { UpdateDialog } from '../components/update/UpdateDialog'
@@ -42,6 +43,7 @@ import {
   type ProjectFile,
   type Route,
   type RouteNode,
+  type RouteSegmentMode,
 } from '../domain/routeModel'
 import {
   isValidDistanceMarkerStepKm,
@@ -264,7 +266,7 @@ function App() {
       setErrorBanner((current) =>
         current?.action === 'routing-retry' && current.routeId === routeId ? null : current,
       )
-      setNotice(`Route über ${ROUTING_PROVIDER.label} berechnet.`)
+      setNotice('Route aktualisiert.')
     },
     onFailure: (routeId, message) => {
       setErrorBanner({
@@ -274,7 +276,7 @@ function App() {
         routeId,
       })
     },
-  })
+  }, projectGeneration)
 
   const bannerRoute = errorBanner?.action === 'routing-retry'
     ? project.routes.find((route) => route.id === errorBanner.routeId)
@@ -291,9 +293,11 @@ function App() {
         ? 'Karte verschieben; Routen und Punkte bleiben unverändert.'
         : mode === 'route'
           ? 'Klicke auf die Karte, um einen Routenpunkt zu setzen.'
-          : mode === 'point'
-            ? 'Klicke auf die Karte, um einen Punkt oder POI zu setzen.'
-            : 'Klicke auf die Karte, um zwei Punkte zu messen.',
+          : mode === 'straight'
+            ? 'Klicke auf die Karte, um eine gerade Verbindung zu setzen.'
+            : mode === 'point'
+              ? 'Klicke auf die Karte, um einen Punkt oder POI zu setzen.'
+              : 'Klicke auf die Karte, um zwei Punkte zu messen.',
     )
   }
 
@@ -333,7 +337,7 @@ function App() {
 
   const updateNode = useCallback((routeId: string, nodeId: string, coordinate: Coordinate) => {
     const route = project.routes.find((item) => item.id === routeId)
-    if (toolMode !== 'route' || !route?.editable || route.visibility === 'hidden') {
+    if ((toolMode !== 'route' && toolMode !== 'straight') || !route?.editable || route.visibility === 'hidden') {
       setNotice('Aktiviere die Routenbearbeitung, um Routenpunkte zu ändern.')
       return
     }
@@ -351,16 +355,17 @@ function App() {
               timestamps: undefined,
               routingState: 'idle',
               routingError: undefined,
+              routingFailures: undefined,
             }
           : route,
       ),
     }))
-    setNotice('Routenpunkt verschoben; die angrenzenden Segmente wurden neu berechnet.')
+    setNotice('Routenpunkt verschoben; die angrenzenden Segmente werden aktualisiert.')
   }, [project.routes, toolMode, setNotice])
 
   const insertNodeAtCoordinate = useCallback((routeId: string, coordinate: Coordinate, neighbors: [string, string]) => {
     const route = project.routes.find((item) => item.id === routeId)
-    if (toolMode !== 'route' || !route?.editable || route.visibility === 'hidden') return
+    if ((toolMode !== 'route' && toolMode !== 'straight') || !route?.editable || route.visibility === 'hidden') return
     setProject((current) => ({
       ...current,
       routes: current.routes.map((route) => {
@@ -369,7 +374,11 @@ function App() {
           index > 0 && node.id === neighbors[1] && route.nodes[index - 1].id === neighbors[0],
         )
         if (insertIndex < 0) return route
-        const node: RouteNode = { id: uid('node'), coordinate }
+        const node: RouteNode = {
+          id: uid('node'),
+          coordinate,
+          ...(toolMode === 'straight' ? { segmentMode: 'straight' } : {}),
+        }
         return {
           ...route,
           nodes: [...route.nodes.slice(0, insertIndex), node, ...route.nodes.slice(insertIndex)],
@@ -378,10 +387,11 @@ function App() {
           timestamps: undefined,
           routingState: 'idle',
           routingError: undefined,
+          routingFailures: undefined,
         }
       }),
     }))
-    setNotice('Neuer Routenpunkt gesetzt; die Route wird neu berechnet.')
+    setNotice('Neuer Routenpunkt gesetzt; die Abschnitte werden aktualisiert.')
   }, [project.routes, toolMode, setNotice])
 
   const clearSearchLayerRef = useRef<() => void>(() => {})
@@ -435,7 +445,7 @@ function App() {
 
   const removeNode = useCallback((routeId: string, nodeId: string) => {
     const route = project.routes.find((item) => item.id === routeId)
-    if (toolMode !== 'route' || !route?.editable || route.visibility === 'hidden') {
+    if ((toolMode !== 'route' && toolMode !== 'straight') || !route?.editable || route.visibility === 'hidden') {
       setNotice('Aktiviere die Routenbearbeitung, um Routenpunkte zu löschen.')
       return
     }
@@ -451,6 +461,7 @@ function App() {
               timestamps: undefined,
               routingState: 'idle',
               routingError: undefined,
+              routingFailures: undefined,
             }
           : route,
       ),
@@ -458,8 +469,32 @@ function App() {
     setSelectedNode((current) =>
       current?.routeId === routeId && current.nodeId === nodeId ? null : current,
     )
-    setNotice('Routenpunkt gelöscht und Route neu berechnet.')
+    setNotice('Routenpunkt gelöscht; die Route wird aktualisiert.')
   }, [project.routes, toolMode, setNotice])
+
+  function changeSegmentMode(mode: RouteSegmentMode) {
+    if (!contextMenu) return
+    const { routeId, nodeId } = contextMenu
+    setProject((current) => ({
+      ...current,
+      routes: current.routes.map((route) => {
+        const index = route.nodes.findIndex((node) => node.id === nodeId)
+        if (route.id !== routeId || !route.editable || route.visibility === 'hidden' || index <= 0 ||
+            (route.nodes[index].segmentMode ?? 'routed') === mode) return route
+        return {
+          ...route,
+          nodes: route.nodes.map((node) => node.id === nodeId ? { ...node, segmentMode: mode } : node),
+          geometry: undefined,
+          elevations: undefined,
+          timestamps: undefined,
+          routingState: 'idle',
+          routingError: undefined,
+          routingFailures: undefined,
+        }
+      }),
+    }))
+    setContextMenu(null)
+  }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -772,6 +807,7 @@ function App() {
                       timestamps: undefined,
                       routingState: 'idle' as const,
                       routingError: undefined,
+                      routingFailures: undefined,
                     }
                   : {}),
               }
@@ -1038,9 +1074,9 @@ function App() {
                   ? [...(current.mapOverlayIds ?? []).filter((item) => item !== id), id]
                   : (current.mapOverlayIds ?? []).filter((item) => item !== id),
               }))} />
-            {(notice || problems.length > 0 || (toolMode === 'route' && activeRoute?.visibility === 'hidden')) && (
+            {(notice || problems.length > 0 || ((toolMode === 'route' || toolMode === 'straight') && activeRoute?.visibility === 'hidden')) && (
               <div className="map-notice-stack">
-                {toolMode === 'route' && activeRoute?.visibility === 'hidden' && (
+                {(toolMode === 'route' || toolMode === 'straight') && activeRoute?.visibility === 'hidden' && (
                   <div className="map-notice" role="status">
                     Die aktive Route ist ausgeblendet. Blende sie zur Bearbeitung wieder ein.
                   </div>
@@ -1083,23 +1119,23 @@ function App() {
               />
             )}
             {contextMenu && (
-              <div
-                className="context-menu"
-                style={{ left: contextMenu.x, top: contextMenu.y }}
-                onClick={(event) => event.stopPropagation()}
-              >
-                <button
-                  className="danger"
-                  onClick={deleteNode}
-                  disabled={
-                    toolMode !== 'route' ||
-                    !project.routes.find((route) => route.id === contextMenu.routeId)?.editable
-                  }
-                >
-                  Routenpunkt löschen
-                </button>
-                <button onClick={() => setContextMenu(null)}>Abbrechen</button>
-              </div>
+              <RouteNodeContextMenu
+                menu={contextMenu}
+                route={project.routes.find((route) => route.id === contextMenu.routeId)}
+                toolMode={toolMode}
+                onModeChange={changeSegmentMode}
+                onRetry={() => {
+                  retryRouteRouting(contextMenu.routeId, contextMenu.nodeId)
+                  setContextMenu(null)
+                  setNotice(`${ROUTING_PROVIDER.label} wird erneut versucht.`)
+                }}
+                onDelete={deleteNode}
+                onClose={() => setContextMenu(null)}
+                onReturnFocus={() => {
+                  const marker = leafletMap?.getContainer().querySelector('.route-node.selected')?.closest('.route-node-wrapper')
+                  if (marker instanceof HTMLElement) marker.focus()
+                }}
+              />
             )}
           </section>
 

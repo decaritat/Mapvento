@@ -63,14 +63,16 @@ export function useMapPointLayers({
       route.nodes.forEach((node, index) => {
         const start = index === 0
         const end = index === route.nodes.length - 1 && route.nodes.length > 1
+        const straight = !start && node.segmentMode === 'straight'
         const positionClass = start ? 'start' : end ? 'end' : 'waypoint'
+        const markerLabel = `${start ? 'Start' : end ? 'Ziel' : `Zwischenpunkt ${index + 1}`}, Routenpunkt ${index + 1}${straight ? ', eingehender Abschnitt: Gerade Linie' : ''}`
         const nodeKey = `${route.id}\u0000${node.id}`
         const marker = L.marker([node.coordinate[1], node.coordinate[0]], {
           opacity: route.visibility === 'muted' ? 0.5 : 1,
-          alt: `${start ? 'Start' : end ? 'Ziel' : `Zwischenpunkt ${index + 1}`}, Routenpunkt ${index + 1}`,
+          alt: markerLabel,
           draggable:
             !routePropertiesOpen &&
-            toolMode === 'route' &&
+            (toolMode === 'route' || toolMode === 'straight') &&
             route.editable &&
             active,
           interactive: active && toolMode !== 'measure',
@@ -83,6 +85,12 @@ export function useMapPointLayers({
           }),
           title: `${start ? 'Start' : end ? 'Ziel' : `Zwischenpunkt ${index + 1}`} – Routenpunkt ${index + 1}`,
         }).addTo(map)
+        if (straight) {
+          marker.bindTooltip(
+            '<span class="route-node-segment-label"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5"/><circle cx="4" cy="16" r="2"/><circle cx="16" cy="4" r="2"/></svg>Gerade Linie</span>',
+            { direction: 'auto', offset: [12, 0] },
+          )
+        }
         markersRef.current.push(marker)
         if (!active) return
         routeNodeMarkers.set(nodeKey, { marker, routeId: route.id, nodeId: node.id })
@@ -108,6 +116,7 @@ export function useMapPointLayers({
           setSelectedNode({ routeId: route.id, nodeId: node.id })
         }
         const markerElement = marker.getElement()
+        markerElement?.setAttribute('aria-label', markerLabel)
         let cancelDrag: (() => void) | null = null
         const clearDrag = () => {
           document.removeEventListener('mouseup', clearDrag)
@@ -128,11 +137,22 @@ export function useMapPointLayers({
           activeDragCleanupRef.current = cancelDrag
           document.addEventListener('mouseup', clearDrag)
         }
+        const onKeyDown = (event: KeyboardEvent) => {
+          if (routePropertiesOpen || (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10'))) return
+          event.preventDefault()
+          event.stopPropagation()
+          const bounds = markerElement?.getBoundingClientRect()
+          if (!bounds) return
+          setSelectedNode({ routeId: route.id, nodeId: node.id })
+          setContextMenu({ x: bounds.right, y: bounds.bottom, routeId: route.id, nodeId: node.id, keyboard: true })
+        }
         markerElement?.addEventListener('mousedown', onMouseDown, true)
         markerElement?.addEventListener('focus', onFocus)
+        markerElement?.addEventListener('keydown', onKeyDown)
         marker.once('remove', () => {
           markerElement?.removeEventListener('mousedown', onMouseDown, true)
           markerElement?.removeEventListener('focus', onFocus)
+          markerElement?.removeEventListener('keydown', onKeyDown)
         })
         marker.on('contextmenu', (event: L.LeafletMouseEvent) => {
           if (routePropertiesOpen) return

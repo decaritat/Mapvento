@@ -50,6 +50,14 @@ export function useMapEditingInteractions({
     setSelectedNode(null)
   }, [setSelectedNode])
 
+  const dismissContextMenu = useCallback(() => {
+    setContextMenu(null)
+    if (contextMenu?.keyboard) {
+      const marker = map?.getContainer().querySelector('.route-node.selected')?.closest('.route-node-wrapper')
+      if (marker instanceof HTMLElement) marker.focus()
+    }
+  }, [contextMenu, map, setContextMenu])
+
   useEffect(() => {
     selectedNodeRef.current = selectedNode
   }, [selectedNode])
@@ -110,7 +118,7 @@ export function useMapEditingInteractions({
   }, [map, clearRouteNodeFocus, setNotice])
 
   useEffect(() => {
-    if (toolMode !== 'route') clearRouteNodeFocus()
+    if (toolMode !== 'route' && toolMode !== 'straight') clearRouteNodeFocus()
   }, [clearRouteNodeFocus, toolMode])
 
   useEffect(() => {
@@ -121,6 +129,30 @@ export function useMapEditingInteractions({
   }, [activeRoute?.id, activeRoute?.visibility, clearRouteNodeFocus, setContextMenu])
 
   useEffect(() => {
+    if (!map || !contextMenu) return
+    const container = map.getContainer()
+    const isMapClick = (event: MouseEvent) =>
+      event.button === 0 && !(event.target instanceof Element && event.target.closest('.leaflet-control'))
+    const onMouseDown = (event: MouseEvent) => {
+      if (!isMapClick(event)) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+    const onClick = (event: MouseEvent) => {
+      if (!isMapClick(event)) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      dismissContextMenu()
+    }
+    container.addEventListener('mousedown', onMouseDown, true)
+    container.addEventListener('click', onClick, true)
+    return () => {
+      container.removeEventListener('mousedown', onMouseDown, true)
+      container.removeEventListener('click', onClick, true)
+    }
+  }, [map, contextMenu, dismissContextMenu])
+
+  useEffect(() => {
     if (!map) return
     const onClick = (event: L.LeafletMouseEvent) => {
       if (suppressNextRouteClickRef.current) {
@@ -128,7 +160,10 @@ export function useMapEditingInteractions({
         return
       }
       if (routePropertiesOpen) return
-      if (contextMenu) setContextMenu(null)
+      if (contextMenu) {
+        dismissContextMenu()
+        return
+      }
       if (toolMode === 'point') {
         const point: MapPoint = {
           id: uid('point'),
@@ -153,6 +188,7 @@ export function useMapEditingInteractions({
       const node: RouteNode = {
         id: uid('node'),
         coordinate: projectCoordinate(event.latlng),
+        ...(toolMode === 'straight' && activeRoute.nodes.length > 0 ? { segmentMode: 'straight' } : {}),
       }
       clearRouteNodeFocus()
       setProject((current) => ({
@@ -167,17 +203,22 @@ export function useMapEditingInteractions({
                 timestamps: undefined,
                 routingState: 'idle',
                 routingError: undefined,
+                routingFailures: undefined,
               }
             : route,
         ),
       }))
-      setNotice('Routenpunkt gesetzt; das Segment wurde lokal neu berechnet.')
+      setNotice(activeRoute.nodes.length === 0
+        ? 'Startpunkt gesetzt.'
+        : toolMode === 'straight'
+          ? 'Routenpunkt mit gerader Verbindung gesetzt.'
+          : 'Routenpunkt gesetzt; die Wegberechnung läuft.')
     }
     map.on('click', onClick)
     return () => {
       map.off('click', onClick)
     }
-  }, [map, activeRoute, contextMenu, routePropertiesOpen, toolMode, openPointEditor, setContextMenu, setProject, setNotice, clearRouteNodeFocus])
+  }, [map, activeRoute, contextMenu, routePropertiesOpen, toolMode, openPointEditor, dismissContextMenu, setProject, setNotice, clearRouteNodeFocus])
 
   return {
     focusedRouteNodeRef,
