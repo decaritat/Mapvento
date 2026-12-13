@@ -8,6 +8,8 @@ once released versions are maintained.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
 ### Security
 
 - Update desktop dependencies to address reported Rust dependency vulnerabilities.
