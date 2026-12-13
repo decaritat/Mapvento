@@ -154,7 +154,7 @@ export async function requestRouteGeometry(
     ([longitude, latitude]) => [longitude, latitude] as Coordinate,
   )
 
-  if (!geometry?.length) {
+  if (!geometry || geometry.length < 2) {
     throw new RoutingError(
       'no-route',
       `${ROUTING_PROVIDER.label} konnte für diese Punkte keine Route finden.`,

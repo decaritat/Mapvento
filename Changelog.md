@@ -10,6 +10,7 @@ once released versions are maintained.
 
 ### Added
 
+- Add straight and path-following segments within the same editable route.
 - Add opt-in application error logging, with rotating desktop log files,
   export, and deletion controls.
 - Add per-route visibility and map fitting controls, with inactive routes shown in their own colors.

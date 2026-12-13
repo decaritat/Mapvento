@@ -71,7 +71,7 @@ export function useMapRouteLayers({
       const onMouseMove = (event: L.LeafletMouseEvent) => {
         if (
           routePropertiesOpen ||
-          toolMode !== 'route' ||
+          (toolMode !== 'route' && toolMode !== 'straight') ||
           route.id !== project.activeRouteId ||
           !route.editable
         ) {
@@ -102,7 +102,7 @@ export function useMapRouteLayers({
         if (
           event.originalEvent.button !== 0 ||
           routePropertiesOpen ||
-          toolMode !== 'route' ||
+          (toolMode !== 'route' && toolMode !== 'straight') ||
           route.id !== project.activeRouteId ||
           !route.editable
         ) return
@@ -209,7 +209,7 @@ export function useMapRouteLayers({
       const onClick = (event: L.LeafletMouseEvent) => {
         if (
           routePropertiesOpen ||
-          toolMode !== 'route' ||
+          (toolMode !== 'route' && toolMode !== 'straight') ||
           route.id !== project.activeRouteId ||
           !route.editable
         ) return

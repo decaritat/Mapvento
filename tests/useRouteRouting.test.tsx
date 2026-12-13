@@ -1,7 +1,7 @@
 import { act, StrictMode, useLayoutEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { initialProject } from '../src/domain/project'
+import { initialProject, normalizeProject } from '../src/domain/project'
 import { getRouteCoordinates, type Coordinate, type ProjectFile, type Route } from '../src/domain/routeModel'
 import { useRouteRouting } from '../src/features/route-routing/useRouteRouting'
 
@@ -33,13 +33,13 @@ describe('routing lifecycle', () => {
   let container: HTMLDivElement
   let project: ProjectFile
   let setProject: Dispatch<SetStateAction<ProjectFile>>
-  let retry: (id: string) => void
+  let retry: (id: string, nodeId?: string) => void
   const onSuccess = vi.fn()
   const onFailure = vi.fn()
 
-  function Harness({ initial }: { initial: ProjectFile }) {
+  function Harness({ initial, generation = 0 }: { initial: ProjectFile; generation?: number }) {
     const [current, setCurrent] = useState(initial)
-    const retryCurrent = useRouteRouting(current, setCurrent, { onSuccess, onFailure })
+    const retryCurrent = useRouteRouting(current, setCurrent, { onSuccess, onFailure }, generation)
     useLayoutEffect(() => {
       project = current
       setProject = setCurrent
@@ -198,6 +198,134 @@ describe('routing lifecycle', () => {
     expect(project.routes[0]).toMatchObject({ routingState: 'ready', color: '#fedcba' })
   })
 
+  it('reports routing failures even when the original error has no message', async () => {
+    await mount([route])
+    await act(async () => requests[0].reject(new Error('')))
+    expect(project.routes[0]).toMatchObject({
+      routingState: 'fallback',
+      routingError: 'Unbekannter Fehler beim Routing.',
+    })
+    expect(onFailure).toHaveBeenCalledOnce()
+  })
+
+  it('combines straight and routed segments and retries only a failed segment', async () => {
+    await mount([{
+      ...route,
+      nodes: [
+        { id: 'one', coordinate: [13, 52] },
+        { id: 'two', coordinate: [14, 53] },
+        { id: 'three', coordinate: [15, 54], segmentMode: 'straight' },
+        { id: 'four', coordinate: [16, 55] },
+      ],
+    }])
+    expect(requests).toHaveLength(2)
+    await resolve(0, [[13, 52, 50], [13.5, 52.7, 75], [14, 53, 100]])
+    await act(async () => requests[1].reject(new TypeError('network')))
+    expect(project.routes[0].routingState).toBe('fallback')
+    expect(project.routes[0].routingFailures).toEqual([
+      { nodeId: 'four', message: expect.stringContaining('BRouter') },
+    ])
+    expect(project.routes[0].geometry).toContainEqual([13.5, 52.7])
+    expect(project.routes[0].geometry).toContainEqual([15, 54])
+    expect(project.routes[0].elevations).toBeUndefined()
+
+    const restored = normalizeProject(JSON.parse(JSON.stringify(project)))
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await act(async () => root.render(<Harness initial={restored} />))
+    expect(requests).toHaveLength(2)
+
+    await act(async () => retry(route.id, 'four'))
+    expect(requests).toHaveLength(3)
+    expect(project.routes[0].geometry).toContainEqual([13.5, 52.7])
+    await resolve(2, [[15, 54, 300], [16, 55, 350]])
+    expect(project.routes[0]).toMatchObject({ routingState: 'ready' })
+    expect(project.routes[0].geometry).toContainEqual([13.5, 52.7])
+    expect(project.routes[0].routingFailures).toBeUndefined()
+  })
+
+  it('publishes completed segments while other requests remain pending', async () => {
+    await mount([{
+      ...route,
+      nodes: [...route.nodes, { id: 'three', coordinate: [15, 54] }],
+    }])
+    await resolve(0, [[13, 52, 50], [13.5, 52.7, 75], [14, 53, 100]])
+    expect(project.routes[0].routingState).toBe('loading')
+    expect(project.routes[0].geometry).toContainEqual([13.5, 52.7])
+    expect(project.routes[0].geometry?.at(-1)).toEqual([15, 54])
+    expect(project.routes[0].elevations).toBeUndefined()
+    expect(project.routes[0].routingSegments?.map((segment) => segment.nodeId)).toEqual(['two'])
+    expect(onSuccess).not.toHaveBeenCalled()
+    await changeRoute(route.id, (item) => ({ ...item, name: 'Updated' }))
+    expect(requests).toHaveLength(2)
+    expect(requests[1].signal.aborted).toBe(false)
+    await resolve(1, [[14, 53, 100], [15, 54, 150]])
+    expect(project.routes[0]).toMatchObject({
+      name: 'Updated',
+      routingState: 'ready',
+      geometry: [[13, 52], [13.5, 52.7], [14, 53], [15, 54]],
+      elevations: [50, 75, 100, 150],
+    })
+    expect(onSuccess).toHaveBeenCalledOnce()
+  })
+
+  it('retains a failed segment while another is pending and retries only the failure', async () => {
+    await mount([{
+      ...route,
+      nodes: [...route.nodes, { id: 'three', coordinate: [15, 54] }],
+    }])
+    await act(async () => requests[0].reject(new TypeError('network')))
+    expect(project.routes[0].routingState).toBe('loading')
+    expect(project.routes[0].routingFailures).toEqual([
+      { nodeId: 'two', message: expect.stringContaining('BRouter') },
+    ])
+    expect(requests[1].signal.aborted).toBe(false)
+    await resolve(1, [[14, 53], [14.5, 53.7], [15, 54]])
+    expect(project.routes[0].routingState).toBe('fallback')
+    expect(project.routes[0].geometry).toContainEqual([14.5, 53.7])
+    expect(onFailure).toHaveBeenCalledOnce()
+    await act(async () => retry(route.id, 'two'))
+    expect(requests).toHaveLength(3)
+    await resolve(2, [[13, 52], [13.5, 52.7], [14, 53]])
+    expect(project.routes[0].routingState).toBe('ready')
+    expect(project.routes[0].geometry).toContainEqual([14.5, 53.7])
+  })
+
+  it('keeps unchanged segment requests running when another segment changes', async () => {
+    await mount([{
+      ...route,
+      nodes: [
+        { id: 'one', coordinate: [13, 52] },
+        { id: 'two', coordinate: [14, 53] },
+        { id: 'three', coordinate: [15, 54] },
+        { id: 'four', coordinate: [16, 55] },
+      ],
+    }])
+    expect(requests).toHaveLength(3)
+    await changeRoute(route.id, (item) => ({
+      ...item,
+      nodes: item.nodes.map((node) => node.id === 'four' ? { ...node, coordinate: [17, 55] } : node),
+      routingState: 'idle',
+    }))
+    expect(requests).toHaveLength(4)
+    expect(requests[0].signal.aborted).toBe(false)
+    expect(requests[1].signal.aborted).toBe(false)
+    expect(requests[2].signal.aborted).toBe(true)
+    await resolve(0, [[13, 52], [14, 53]])
+    await resolve(1, [[14, 53], [15, 54]])
+    await resolve(3, [[15, 54], [17, 55]])
+    expect(project.routes[0]).toMatchObject({ routingState: 'ready' })
+    expect(project.routes[0].geometry?.at(-1)).toEqual([17, 55])
+  })
+
+  it('builds a straight-only route without a routing request', async () => {
+    await mount([{ ...route, nodes: [route.nodes[0], { ...route.nodes[1], segmentMode: 'straight' }] }])
+    expect(requests).toHaveLength(0)
+    expect(project.routes[0]).toMatchObject({ routingState: 'ready' })
+    expect(project.routes[0].geometry).toHaveLength(13)
+    expect(project.routes[0].geometry?.at(-1)).toEqual([14, 53])
+  })
+
   it('clears old timestamps when a new route geometry is applied', async () => {
     await mount([{
       ...route,
@@ -250,6 +378,24 @@ describe('routing lifecycle', () => {
     await resolve(0)
     expect(project.routes[0]).toMatchObject({ name: 'Imported', geometry: importedGeometry })
     expect(onSuccess).not.toHaveBeenCalled()
+  })
+
+  it('cancels work from a replaced project even when its route inputs match', async () => {
+    await mount([route])
+    await act(async () => {
+      setProject((current) => ({
+        ...current,
+        name: 'Imported',
+        routes: current.routes.map((item) => ({ ...item, name: 'Imported route' })),
+      }))
+      root.render(<Harness initial={initialProject} generation={1} />)
+    })
+    expect(requests).toHaveLength(2)
+    expect(requests[0].signal.aborted).toBe(true)
+    await resolve(0, [[1, 1], [2, 2]])
+    expect(project.routes[0].routingState).toBe('loading')
+    await resolve(1)
+    expect(project.routes[0]).toMatchObject({ name: 'Imported route', routingState: 'ready' })
   })
 
   it('aborts pending work on unmount and tolerates late completion', async () => {

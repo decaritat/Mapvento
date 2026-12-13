@@ -71,13 +71,21 @@ expired tiles require network access.
 ## Routing and elevation
 
 Routing requests go to the public BRouter endpoint,
-`https://brouter.de/brouter`. Mapvento sends the route's waypoint coordinates
-and selects the `hiking-beta` profile for hiking or `trekking` for cycling;
-those coordinates are sent to BRouter for route calculation. Successful
-responses provide route geometry and may provide elevations.
-Requests are cancelled when their route inputs change or the owning feature is
-removed. When routing fails, the route falls back to geometry interpolated
-between its waypoints and exposes the routing error to the user.
+`https://brouter.de/brouter`. Each editable route segment is determined by its
+end node: it either follows paths or connects the nodes directly. For routed
+segments Mapvento sends the endpoint coordinates and selects the `hiking-beta`
+profile for hiking or `trekking` for cycling. Straight segments are sampled
+along a straight line in the map's Web Mercator projection and require no
+routing request.
+
+Segment requests are cancelled when their own inputs change or the route is
+removed; results for unchanged segments are reused. Completed segments appear
+while other requests are still pending, with temporary direct connections for
+unfinished segments. Elevation data is omitted until it is complete. Failed
+routed segments use direct fallback geometry and expose the error while successful segments are
+retained. A failed segment can be retried from its end node; the route-level
+retry retries failed segments. Completed segment results are stored with the
+project so successful segments can also be retained after reopening it.
 
 On the working map, each route can be shown normally, muted in grey, or hidden.
 Normally visible routes use their configured color whether active or inactive;
@@ -104,7 +112,9 @@ Measurements are cleared when the tool or project changes or when Escape is
 pressed.
 
 Elevation calculations use route-provided values when they match the displayed
-geometry. Otherwise, the default elevation provider supplies synthetic values;
+geometry in full. If a straight or failed segment has no elevations, or other
+elevations are incomplete, the default provider supplies synthetic values for
+the entire route;
 there is currently no DEM-backed elevation service. Route metrics and profile
 data are calculated from the displayed geometry and elevations.
 
@@ -115,15 +125,18 @@ Implementation: [`routing.ts`](../src/domain/routing.ts),
 
 ## Projects and GPX files
 
-The serializable project format is version 2. It stores project metadata,
-routes and their visibility, points, the selected map layer, and selected overlays.
-Version 1 projects are migrated with routes visible by default. Project data is
+The serializable project format is version 3. It stores project metadata,
+routes and their visibility, segment modes and completed segment results,
+points, the selected map layer, and selected overlays. Version 1 and 2 projects
+are migrated; segments without a stored mode follow paths, and version 1 routes
+are visible by default. Project data is
 validated and normalized at import boundaries; unsupported versions and
 invalid structures are rejected. Project save and open operations also write
 the current project to browser `localStorage` under `mapvento-project`.
 
 GPX imports create read-only routes and points. GPX export is available for
-editable routes. File operations are adapted for Tauri's native dialogs,
+editable routes and exports their displayed geometry, not their segment modes.
+File operations are adapted for Tauri's native dialogs,
 browser file-system pickers, or a browser download fallback when a picker is
 unavailable.
 

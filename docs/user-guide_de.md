@@ -74,7 +74,9 @@ Statistiken der aktiven Route.
 ### Route bearbeiten
 
 - **Punkt hinzufügen:** Bei aktiver **Routenbearbeitung** auf die Karte
-  klicken.
+  klicken, um dem Wegenetz zu folgen. Wähle **Gerade Linie**, um den nächsten
+  Abschnitt direkt zu verbinden. Wechsle zwischen den Werkzeugen, ohne eine
+  neue Route anzulegen.
 - **Punkt verschieben:** Einen Routenpunkt ziehen.
 
   ![Routenpunkt wird gezogen](images/mapvento-route-drag_de.png)
@@ -82,10 +84,18 @@ Statistiken der aktiven Route.
   (1) Routenpunkt mit gedrückter Maustaste greifen, (2) an die neue Position
   ziehen und dort loslassen.
 
-- **Punkt auf der Linie einfügen:** Auf die bestehende Route klicken.
+- **Punkt auf der Linie einfügen:** Auf die bestehende Route klicken oder die
+  Linie ziehen. Das aktive Werkzeug bestimmt den Abschnitt bis zum neuen
+  Punkt; der folgende Abschnitt behält seinen bisherigen Modus.
+- **Abschnittsmodus ändern:** Den Routenpunkt mit der rechten Maustaste öffnen
+  und **Wegen folgen** oder **Gerade Linie** wählen. Bei **Wegen folgen** wird
+  der Abschnitt sofort neu berechnet. Nur bei geraden Abschnitten erscheint am
+  Routenpunkt beim Überfahren oder Tastaturfokus ein entsprechender Hinweis.
 - **Punkt löschen:** Punkt auswählen und **Entf** drücken oder ihn mit der
   rechten Maustaste öffnen und **Routenpunkt löschen** wählen.
-- **Abbrechen oder Auswahl aufheben:** **Esc** drücken.
+- **Abbrechen oder Auswahl aufheben:** **Esc** drücken. Ein Klick auf die
+  Karte schließt ein geöffnetes Routenpunkt-Menü, ohne einen Punkt zu setzen
+  oder eine andere Kartenaktion auszuführen.
 - **Karte verschieben:** Das Werkzeug **Karte verschieben** aktivieren. In
   diesem Modus verändern Kartenklicks weder Route noch Punkte.
 - **Route auswählen:** Den Eintrag in der Routenliste anklicken. Die Karte
@@ -100,8 +110,16 @@ Statistiken der aktiven Route.
   bleiben unverändert. Die Einstellung wird im Projekt gespeichert und wirkt
   sich nicht auf den Bildexport aus.
 
-Beim Ändern von Routenpunkten werden die betroffenen Segmente neu berechnet.
-Für die Berechnung wird eine Internetverbindung benötigt.
+Beim Ändern von Routenpunkten werden die betroffenen Segmente aktualisiert.
+Für die Wegberechnung wird eine Internetverbindung benötigt. Schlägt sie für
+einen Abschnitt fehl, bleibt dieser als direkte Verbindung sichtbar. Andere
+Abschnitte bleiben erhalten. Die Berechnung lässt sich über die Fehlermeldung
+oder das Kontextmenü des betroffenen Endpunkts erneut versuchen.
+
+Das Projekt speichert die Abschnittsmodi. Beim GPX-Export wird die sichtbare
+Routengeometrie exportiert, nicht die Information über die Abschnittsmodi.
+Wenn nicht für die gesamte Geometrie Höhenwerte vorliegen, verwendet das
+Höhenprofil für die ganze Route synthetische Näherungswerte.
 
 ### Routeneigenschaften
 
@@ -137,8 +155,9 @@ Die senkrechte Werkzeugleiste am Kartenrand bietet:
 | 3 | **OSM-Orte und Filter** | Zeigt ausgewählte Orte aus OpenStreetMap an. |
 | 4 | **Karte verschieben** | Verschiebt die Karte, ohne Route oder Punkte zu bearbeiten. |
 | 5 | **Routenbearbeitung** | Fügt Routenpunkte hinzu und ermöglicht die Routenbearbeitung. |
-| 6 | **Punkt / POI setzen** | Erstellt einen eigenen Punkt von Interesse auf der Karte. |
-| 7 | **Entfernung messen** | Misst Entfernung und Richtung zwischen zwei Kartenpunkten. |
+| 6 | **Gerade Linie** | Fügt Routenpunkte mit einer geraden eingehenden Verbindung hinzu. |
+| 7 | **Punkt / POI setzen** | Erstellt einen eigenen Punkt von Interesse auf der Karte. |
+| 8 | **Entfernung messen** | Misst Entfernung und Richtung zwischen zwei Kartenpunkten. |
 
 ### Ort suchen
 

@@ -15,7 +15,7 @@ const initialRoute: Route = {
 }
 
 export const initialProject: ProjectFile = {
-  version: 2,
+  version: 3,
   name: 'Mein Outdoor-Projekt',
   description: '',
   routes: [initialRoute],
@@ -98,11 +98,14 @@ function coordinate(value: unknown, path: string): Coordinate {
   return [longitude, latitude]
 }
 
-function node(value: unknown, path: string): RouteNode {
+function node(value: unknown, path: string, currentFormat: boolean): RouteNode {
   const data = object(value, path)
   return {
     id: id(data.id, `${path}.id`),
     coordinate: coordinate(data.coordinate, `${path}.coordinate`),
+    segmentMode: currentFormat ? optional(data.segmentMode, `${path}.segmentMode`, (item, itemPath) =>
+      oneOf(item, ['routed', 'straight'], itemPath),
+    ) : undefined,
   }
 }
 
@@ -119,9 +122,9 @@ function timestamp(value: unknown, path: string): string | null {
   return result
 }
 
-function route(value: unknown, path: string): Route {
+function route(value: unknown, path: string, currentFormat: boolean): Route {
   const data = object(value, path)
-  const nodes = array(data.nodes, `${path}.nodes`, node)
+  const nodes = array(data.nodes, `${path}.nodes`, (item, itemPath) => node(item, itemPath, currentFormat))
   uniqueIds(nodes, `${path}.nodes`)
   const geometry = optional(data.geometry, `${path}.geometry`, (item, itemPath) =>
     array(item, itemPath, coordinate),
@@ -153,6 +156,44 @@ function route(value: unknown, path: string): Route {
       oneOf(item, ['idle', 'loading', 'ready', 'fallback'], itemPath),
     ),
     routingError: optional(data.routingError, `${path}.routingError`, string),
+    routingFailures: currentFormat ? optional(data.routingFailures, `${path}.routingFailures`, (item, itemPath) => {
+      const failures = array(item, itemPath, (value, failurePath) => {
+        const failure = object(value, failurePath)
+        const nodeId = id(failure.nodeId, `${failurePath}.nodeId`)
+        if (!nodes.slice(1).some((entry) => entry.id === nodeId && entry.segmentMode !== 'straight')) {
+          invalid(`${failurePath}.nodeId`, 'verweist nicht auf einen berechneten Endknoten.')
+        }
+        return { nodeId, message: id(failure.message, `${failurePath}.message`) }
+      })
+      if (new Set(failures.map((failure) => failure.nodeId)).size !== failures.length) {
+        invalid(itemPath, 'enthält mehrfach vergebene Endknoten.')
+      }
+      return failures
+    }) : undefined,
+    routingSegments: currentFormat ? optional(data.routingSegments, `${path}.routingSegments`, (item, itemPath) => {
+      const segments = array(item, itemPath, (value, segmentPath) => {
+        const segment = object(value, segmentPath)
+        const coordinates = array(segment.coordinates, `${segmentPath}.coordinates`, coordinate)
+        if (coordinates.length < 2) invalid(`${segmentPath}.coordinates`, 'muss mindestens zwei Punkte enthalten.')
+        const elevations = optional(segment.elevations, `${segmentPath}.elevations`, (entry, entryPath) =>
+          array(entry, entryPath, number),
+        )
+        if (elevations && elevations.length !== coordinates.length) {
+          invalid(`${segmentPath}.elevations`, 'muss zur Abschnittsgeometrie passen.')
+        }
+        return {
+          nodeId: id(segment.nodeId, `${segmentPath}.nodeId`),
+          key: id(segment.key, `${segmentPath}.key`),
+          coordinates,
+          elevations,
+          error: optional(segment.error, `${segmentPath}.error`, id),
+        }
+      })
+      if (new Set(segments.map((segment) => segment.nodeId)).size !== segments.length) {
+        invalid(itemPath, 'enthält mehrfach vergebene Endknoten.')
+      }
+      return segments
+    }) : undefined,
     showDistanceMarkers: optional(data.showDistanceMarkers, `${path}.showDistanceMarkers`, boolean),
     distanceMarkerMode: optional(data.distanceMarkerMode, `${path}.distanceMarkerMode`, (item, itemPath) =>
       oneOf(item, ['auto', 'manual'], itemPath),
@@ -200,8 +241,8 @@ function point(value: unknown, path: string): MapPoint {
 
 export function normalizeProject(value: unknown, onLayerFallback?: (message: string) => void): ProjectFile {
   const data = object(value, 'Projekt')
-  if (data.version !== 1 && data.version !== 2) invalid('version', 'wird nicht unterstützt.')
-  const routes = array(data.routes, 'routes', route)
+  if (data.version !== 1 && data.version !== 2 && data.version !== 3) invalid('version', 'wird nicht unterstützt.')
+  const routes = array(data.routes, 'routes', (item, path) => route(item, path, data.version === 3))
   const points = array(data.points, 'points', point)
   uniqueIds(routes, 'routes')
   uniqueIds(points, 'points')
@@ -222,7 +263,7 @@ export function normalizeProject(value: unknown, onLayerFallback?: (message: str
   }
   const mapOverlayIds = savedOverlayIds?.filter(isPersistableOverlayId)
   const project: ProjectFile = {
-    version: 2,
+    version: 3,
     name: string(data.name, 'name'),
     description: string(data.description, 'description').slice(0, 180),
     routes,

@@ -167,4 +167,14 @@ describe('BRouter integration', () => {
       requestRouteGeometry('hiking', [[13.4, 52.5], [13.5, 52.6]], new AbortController().signal),
     ).rejects.toMatchObject({ kind: 'no-route' })
   })
+
+  it('rejects a provider geometry with only one valid point', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ features: [{ geometry: { coordinates: [[13, 52]] } }] }),
+    }))
+    await expect(
+      requestRouteGeometry('hiking', [[13, 52], [14, 53]], new AbortController().signal),
+    ).rejects.toMatchObject({ kind: 'no-route' })
+  })
 })
