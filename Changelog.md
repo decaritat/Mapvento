@@ -8,6 +8,10 @@ once released versions are maintained.
 
 ## [Unreleased]
 
+### Security
+
+- Update desktop dependencies to address reported Rust dependency vulnerabilities.
+
 ### Added
 
 - Add straight and path-following segments within the same editable route.
