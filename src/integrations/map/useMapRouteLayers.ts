@@ -3,7 +3,7 @@ import L from 'leaflet'
 import type { MutableRefObject } from 'react'
 import type { ToolMode } from '../../app/appTypes'
 import { projectCoordinate } from '../../domain/mapCoordinates'
-import { DEFAULT_ROUTE_COLOR, getDisplayedRouteCoordinates, getRouteInsertionIndex, type ProjectFile, type RouteNode } from '../../domain/routeModel'
+import { DEFAULT_ROUTE_COLOR, getDisplayedRouteCoordinates, getRouteInsertionIndex, type Coordinate, type ProjectFile, type RouteNode } from '../../domain/routeModel'
 
 const activeRouteLineWeight = 4
 const inactiveRouteLineWeight = 3
@@ -12,6 +12,7 @@ const routeOutlineColor = '#111820'
 type Props = {
   map: L.Map | null
   project: ProjectFile
+  sectionCoordinates?: Coordinate[]
   toolMode: ToolMode
   routePropertiesOpen: boolean
   clearRouteNodeFocus: () => void
@@ -24,6 +25,7 @@ type Props = {
 export function useMapRouteLayers({
   map,
   project,
+  sectionCoordinates,
   toolMode,
   routePropertiesOpen,
   clearRouteNodeFocus,
@@ -33,6 +35,7 @@ export function useMapRouteLayers({
   suppressClickTimerRef,
 }: Props) {
   const routeLayersRef = useRef<L.Polyline[]>([])
+  const analyzing = Boolean(sectionCoordinates)
 
   useEffect(() => {
     if (!map) return
@@ -54,7 +57,7 @@ export function useMapRouteLayers({
         weight: lineWeight + 2,
       }).addTo(map)
       const line = L.polyline(coordinates, {
-        color: route.visibility === 'muted' ? '#808080' : route.color ?? DEFAULT_ROUTE_COLOR,
+        color: route.visibility === 'muted' || (active && analyzing) ? '#808080' : route.color ?? DEFAULT_ROUTE_COLOR,
         interactive: active && toolMode !== 'measure',
         lineCap: 'round',
         lineJoin: 'round',
@@ -244,5 +247,22 @@ export function useMapRouteLayers({
       routeLayersRef.current.forEach((layer) => layer.removeFrom(map))
       routeLayersRef.current = []
     }
-  }, [map, insertNodeAtCoordinate, project.activeRouteId, project.routes, routePropertiesOpen, toolMode, clearRouteNodeFocus, activeDragCleanupRef, suppressNextRouteClickRef, suppressClickTimerRef])
+  }, [map, analyzing, insertNodeAtCoordinate, project.activeRouteId, project.routes, routePropertiesOpen, toolMode, clearRouteNodeFocus, activeDragCleanupRef, suppressNextRouteClickRef, suppressClickTimerRef])
+
+  useEffect(() => {
+    const route = project.routes.find((item) => item.id === project.activeRouteId)
+    if (!map || !sectionCoordinates || !route) return
+    const points = sectionCoordinates.map(([lon, lat]) => L.latLng(lat, lon))
+    const color = route.color ?? DEFAULT_ROUTE_COLOR
+    const overlay = L.layerGroup([
+      L.polyline(points, {
+        className: 'route-section', color, interactive: false, opacity: 1, weight: activeRouteLineWeight,
+      }),
+      ...[points[0], points[points.length - 1]].map((point) => L.circleMarker(point, {
+        className: 'route-section-endpoint', color: routeOutlineColor, fillColor: color,
+        fillOpacity: 1, interactive: false, radius: 5, weight: 2,
+      })),
+    ]).addTo(map)
+    return () => { overlay.remove() }
+  }, [map, sectionCoordinates, project.activeRouteId, project.routes, toolMode, routePropertiesOpen, insertNodeAtCoordinate, clearRouteNodeFocus])
 }

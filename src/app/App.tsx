@@ -21,6 +21,7 @@ import { PointEditor } from '../components/points/PointEditor'
 import { MapToolbar } from '../components/map/MapToolbar'
 import { RouteNodeContextMenu } from '../components/map/RouteNodeContextMenu'
 import { ElevationProfile } from '../components/elevation-profile/ElevationProfile'
+import { useRouteProfile } from '../components/elevation-profile/useRouteProfile'
 import { SettingsDialog } from '../components/settings/SettingsDialog'
 import { UpdateDialog } from '../components/update/UpdateDialog'
 import { ExitDialog } from '../components/exit/ExitDialog'
@@ -248,6 +249,7 @@ function App() {
 
   const activeRoute =
     project.routes.find((route) => route.id === project.activeRouteId) ?? project.routes[0]
+  const profile = useRouteProfile(activeRoute, elevationExpanded)
   const routePropertiesOpen = Boolean(routeEditor || pointEditor)
   const selectedPointDetails = useMemo(() => {
     if (!selectedNode) return null
@@ -412,7 +414,8 @@ function App() {
   const {   mapContainer, map: leafletMap, focusRouteOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom, osmPlaces } = useLeafletMap({
     project, setProject, activeRoute, layerId, mapLayerRetry, toolMode, routePropertiesOpen, projectGeneration,
     start: initial.settings.start, units: settings.units, placesDiagnostics: settings.developer.placesDiagnostics,
-    mapHoveredPoint: hoveredProfilePoint, selectedNode, contextMenu, setSelectedNode, setContextMenu,
+    mapHoveredPoint: hoveredProfilePoint, sectionCoordinates: profile.section?.coordinates,
+    selectedNode, contextMenu, setSelectedNode, setContextMenu,
     setErrorBanner, setNotice, setCacheWarning, setSearchMessage, openPointEditor, updateNode, insertNodeAtCoordinate,
   })
   useEffect(() => {
@@ -1140,6 +1143,7 @@ function App() {
           </section>
 
           <ElevationProfile key={activeRoute?.id} activeRoute={activeRoute} profilePointDetails={profilePointDetails}
+            profile={profile}
             setHoveredProfilePoint={setHoveredProfilePoint}
             clearProfileSelection={() => { setHoveredProfilePoint(null); setSelectedNode(null) }}
             elevationExpanded={elevationExpanded}

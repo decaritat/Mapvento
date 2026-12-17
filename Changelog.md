@@ -8,6 +8,10 @@ once released versions are maintained.
 
 ## [Unreleased]
 
+### Added
+
+- Analyze a route section in the elevation profile with live statistics and a zoomable detail view. The map highlights the section even when the route is hidden.
+
 ## [0.4.0] - 2026-12-13
 
 ### Security

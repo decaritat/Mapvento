@@ -273,6 +273,44 @@ Wenn keine vollständigen Höhenwerte vorliegen, verwendet das Profil
 synthetische Ersatzwerte. Solche Werte sind keine verlässliche
 Höhenmessung.
 
+### Teilstrecke analysieren
+
+1. Ziehe im aufgeklappten Höhenprofil mit gedrückter linker Maustaste über
+   den gewünschten Abschnitt. Die Richtung ist egal. Schon beim Ziehen zeigt
+   **Teilstrecke** die Grenzen, Distanz, Dauer, Aufstieg, Abstieg sowie den
+   höchsten und niedrigsten Punkt in Routenrichtung.
+2. Verschiebe die beiden grünen Griffe, um die Grenzen anzupassen. Auf der
+   Karte bleibt der Abschnitt zwischen den beiden Markierungen in Routenfarbe,
+   der Rest der aktiven Route wird grau. Ist die Route ausgeblendet, siehst du
+   nur die ausgewählte Teilstrecke in Routenfarbe. Sobald du die Auswahl
+   aufhebst, ist die Route wieder vollständig ausgeblendet.
+3. Wähle **Detailansicht**, um etwa einen kurzen Anstieg zu vergrößern.
+   Im großen Profil beginnen Entfernung und Zeit bei null. Die Höhen bleiben
+   absolut. Ziehe darin erneut, um den Ausschnitt weiter einzugrenzen, oder
+   erweitere ihn über die Griffe in der schmalen Übersicht. **Gesamtprofil**
+   bringt dich zurück, ohne die Auswahl zu löschen.
+
+![Detailansicht der Teilstrecke mit verschiebbaren Grenzen in der Übersicht (Browser unter Windows 11)](images/mapvento-route-section_de.png)
+
+**Ohne Ziehen:** Wähle einen Punkt per Klick oder Pfeiltasten und dann
+**Start setzen** oder **Ende setzen**. Die andere Grenze liegt zunächst am
+entsprechenden Routenende. Mit **Tab** erreichst du die Griffe. Die
+Pfeiltasten verschieben sie um 10 m, mit **Umschalt** um 100 m (bei Meilen:
+0,01 bzw. 0,1 mi). **Pos1** und **Ende** springen zur jeweils möglichen Grenze.
+
+Die Analyse funktioniert auch bei schreibgeschützten GPX-Routen. Pausen
+innerhalb des Abschnitts zählen mit, Pausen genau an einer Grenze nicht.
+Bei Auswahl der ganzen Route gilt die Gesamtdauer. Lassen sich die Zeiten
+an den Grenzen nicht zuverlässig bestimmen, wird die gesamte Abschnittsdauer
+geschätzt.
+
+**Esc** bricht einen laufenden Ziehvorgang ab. Andernfalls löst **Esc** zuerst
+eine fixierte Position und danach die Bereichsauswahl. **Auswahl aufheben**,
+Einklappen, Routenwechsel oder eine Änderung des Streckenverlaufs beenden
+die Analyse. Die Auswahl wird nicht im Projekt gespeichert.
+
+### GPX importieren und exportieren
+
 Über **+ → GPX-Datei importieren** kannst du eine GPX-Datei als Route
 hinzufügen. Importierte GPX-Routen und deren Wegpunkte sind schreibgeschützt;
 die Route kann nicht in Mapvento bearbeitet oder als GPX exportiert werden.

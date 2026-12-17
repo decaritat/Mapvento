@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
-import { formatDistanceAxis, formatRouteMetrics, getDistanceScale, getElevationScale, profileDetailsAtFraction, profileDetailsAtIndex, routeMetrics, type ElevationScale } from '../../domain/routeMetrics'
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { formatDistanceAxis, formatRouteMetrics, getDistanceScale, getElevationScale, profileDetailsAtIndex, type ElevationScale } from '../../domain/routeMetrics'
 import type { ProfilePointDetails, Route } from '../../domain/routeModel'
 import { distanceInUnit, durationInUnit, elevationInUnit, type Units } from '../../domain/settings'
 import { formatNumber } from '../../domain/numberFormat'
+import { ProfileRangeOverlay } from './ProfileRangeOverlay'
+import { rangeDistance, useProfileRange } from './useProfileRange'
+import type { RouteProfile } from './useRouteProfile'
 
 const profileViewBox = { width: 560, height: 190, plotLeft: 42, plotRight: 10, plotTop: 12, plotBottom: 34 }
 
@@ -66,10 +69,11 @@ function elevationProfileY(
 }
 
 
-export function ElevationProfile({ activeRoute, profilePointDetails, setHoveredProfilePoint, clearProfileSelection,
+export function ElevationProfile({ activeRoute, profile, profilePointDetails: point, setHoveredProfilePoint, clearProfileSelection,
   elevationExpanded, setElevationExpanded, units }: {
   units: Units
   activeRoute: Route | undefined
+  profile: RouteProfile
   profilePointDetails: ProfilePointDetails | null
   setHoveredProfilePoint: Dispatch<SetStateAction<ProfilePointDetails | null>>
   clearProfileSelection: () => void
@@ -77,21 +81,35 @@ export function ElevationProfile({ activeRoute, profilePointDetails, setHoveredP
   setElevationExpanded: Dispatch<SetStateAction<boolean>>
 }) {
   const [selection, setSelection] = useState<{ route: Route; index: number } | null>(null)
+  const chartRef = useRef<SVGSVGElement>(null)
   const [helpDismissed, setHelpDismissed] = useState(false)
-  const activeMetrics = useMemo(() => activeRoute ? routeMetrics(activeRoute) : null, [activeRoute])
-  const display = formatRouteMetrics(activeMetrics, units)
-  const durationTitle = !activeMetrics?.hasRoute ? 'Dauer nicht verfügbar'
-    : activeMetrics.durationSource === 'timestamps' ? 'Dauer aus Zeitstempeln'
+  const { full, section, range } = profile
+  const controls = useProfileRange(profile, () => {
+    setSelection(null)
+    setHoveredProfilePoint(null)
+  })
+  const detail = controls.detailSection
+  const profilePointDetails = controls.drag || (detail && point?.nodeIndex !== undefined) ? null : point
+  const activeMetrics = detail?.metrics ?? full
+  const summary = section?.metrics ?? full ?? null
+  const display = formatRouteMetrics(summary, units)
+  const sectionDistance = section && distanceInUnit(section.metrics.length, units.distance)
+  const distanceLabel = sectionDistance === null ? display.distance
+    : sectionDistance < 0.005 ? '< 0,01' : formatNumber(sectionDistance, 2)
+  const durationTitle = !summary?.hasRoute ? 'Dauer nicht verfügbar'
+    : summary.durationSource === 'timestamps' ? 'Dauer aus Zeitstempeln'
       : 'Dauer: Geschätzte Geh- bzw. Fahrzeit basierend auf Streckenlänge und Höhenmetern'
-  const elevations = (activeMetrics?.elevations ?? []).map((value) => elevationInUnit(value, units.elevation))
-  const distances = (activeMetrics?.distances ?? []).map((value) => distanceInUnit(value, units.distance))
+  const elevations = useMemo(() => (activeMetrics?.elevations ?? []).map((value) => elevationInUnit(value, units.elevation)),
+    [activeMetrics, units.elevation])
+  const distances = useMemo(() => (activeMetrics?.distances ?? []).map((value) => distanceInUnit(value, units.distance)),
+    [activeMetrics, units.distance])
   const activeElevationScale = getElevationScale(elevations)
   const activeDistanceScale = getDistanceScale(distanceInUnit(activeMetrics?.length ?? 0, units.distance))
   const canInspect = Boolean(activeRoute && activeMetrics && elevations.length >= 2 && activeMetrics.length > 0)
   const hasRecordedElevations = Boolean(
-    activeRoute?.elevations?.length === elevations.length &&
+    activeRoute?.elevations?.length === full?.elevations.length &&
     elevations.length > 0 &&
-    activeRoute.elevations.every(Number.isFinite),
+    activeRoute?.elevations?.every(Number.isFinite),
   )
   const selectedIndex = selection && activeRoute &&
     selection.route.id === activeRoute.id &&
@@ -119,12 +137,26 @@ export function ElevationProfile({ activeRoute, profilePointDetails, setHoveredP
     if (!activeRoute || !activeMetrics || !canInspect) return
     const nextIndex = Math.max(0, Math.min(activeMetrics.elevations.length - 1, index))
     setSelection({ route: activeRoute, index: nextIndex })
-    setHoveredProfilePoint(profileDetailsAtIndex(activeRoute, nextIndex))
+    setHoveredProfilePoint(detail?.pointAt(nextIndex) ?? profileDetailsAtIndex(activeRoute, nextIndex))
   }
 
+  const inspectedDistance = selectedIndex !== null && profilePointDetails
+    ? profilePointDetails.distance + (detail?.range.start ?? 0) : null
+  function setBoundary(boundary: 'start' | 'end', distance: number) {
+    controls.moveBoundary(boundary, distance)
+    chartRef.current?.focus()
+  }
+  const rangeLabel = range && section
+    ? `Teilstrecke · ${rangeDistance(range.start, units.distance, section.metrics.length)}–${rangeDistance(range.end, units.distance, section.metrics.length)} ${units.distance}`
+    : 'Aktive Route'
+  const pointDistance = profilePointDetails && activeMetrics
+    ? detail ? rangeDistance(profilePointDetails.distance, units.distance, activeMetrics.length)
+      : formatNumber(distanceInUnit(profilePointDetails.distance, units.distance), 2)
+    : ''
+  const originLabel = detail ? 'ab Teilstreckenstart' : 'ab Start'
   const currentIndex = selectedIndex ?? (profilePointDetails ? indexForDistance(profilePointDetails.distance) : 0)
   const pointDescription = profilePointDetails
-    ? `${formatNumber(Math.round(elevationInUnit(profilePointDetails.elevation, units.elevation)))} ${units.elevation} Höhe, ${formatNumber(distanceInUnit(profilePointDetails.distance, units.distance), 2)} ${units.distance} ab Start, ${durationInUnit(profilePointDetails.elapsedMinutes, units.duration)} ab Start`
+    ? `${formatNumber(Math.round(elevationInUnit(profilePointDetails.elevation, units.elevation)))} ${units.elevation} Höhe, ${pointDistance} ${units.distance} ${originLabel}, ${durationInUnit(profilePointDetails.elapsedMinutes, units.duration)} ${originLabel}`
     : 'Keine Position ausgewählt'
   const markerFraction = profilePointDetails
     ? (profileViewBox.plotLeft + profilePointDetails.profileFraction *
@@ -134,12 +166,24 @@ export function ElevationProfile({ activeRoute, profilePointDetails, setHoveredP
           <section
             className={`inspector ${elevationExpanded ? 'expanded' : 'compact'}`}
             id="active-elevation-profile"
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') return
+              if (controls.drag) controls.cancelDrag()
+              else if (selectedIndex !== null || profilePointDetails?.nodeIndex !== undefined) {
+                setSelection(null)
+                clearProfileSelection()
+              } else if (range) controls.changeRange(null)
+              else if (profilePointDetails) clearProfileSelection()
+              else return
+              event.preventDefault()
+              event.stopPropagation()
+            }}
           >
               <button
                 className="inspector-close"
                 type="button"
                 onClick={() => {
-                  if (elevationExpanded) setSelection(null)
+                  if (elevationExpanded) controls.changeRange(null)
                   setElevationExpanded(!elevationExpanded)
                 }}
                 aria-expanded={elevationExpanded}
@@ -155,7 +199,7 @@ export function ElevationProfile({ activeRoute, profilePointDetails, setHoveredP
             <div className="inspector-main">
               <div className="inspector-title-row">
                 <div>
-                  <span className="eyebrow">Aktive Route</span>
+                  <span className="eyebrow">{rangeLabel}</span>
                   <strong className="inspector-route-name">{activeRoute?.name ?? 'Keine Route'}</strong>
                 </div>
                 {activeRoute?.routingState === 'loading' && (
@@ -222,19 +266,19 @@ export function ElevationProfile({ activeRoute, profilePointDetails, setHoveredP
               )}
               {elevationExpanded && (
                 <div className="metric-grid">
-                  <div className="metric" title="Distanz: Gesamtlänge der aktiven Route">
+                  <div className="metric" title={range ? 'Distanz der Teilstrecke' : 'Distanz: Gesamtlänge der aktiven Route'}>
                     <span className="metric-label">Distanz</span>
-                    <strong>{display.distance} <small>{units.distance}</small></strong>
+                    <strong>{distanceLabel} <small>{units.distance}</small></strong>
                   </div>
                   <div className="metric" title={durationTitle}>
-                    <span className="metric-label">Dauer</span>
+                    <span className="metric-label">{section?.metrics.durationSource === 'estimated' ? 'Dauer (geschätzt)' : 'Dauer'}</span>
                     <strong>{display.duration}</strong>
                   </div>
-                  <div className="metric" title="Aufstieg: Summe aller positiven Höhenmeter entlang der Route">
+                  <div className="metric" title={range ? 'Aufstieg der Teilstrecke' : 'Aufstieg: Summe aller positiven Höhenmeter entlang der Route'}>
                     <span className="metric-label">Aufstieg</span>
                     <strong>{display.ascent} <small>{units.elevation}</small></strong>
                   </div>
-                  <div className="metric" title="Abstieg: Summe aller negativen Höhenmeter entlang der Route">
+                  <div className="metric" title={range ? 'Abstieg der Teilstrecke' : 'Abstieg: Summe aller negativen Höhenmeter entlang der Route'}>
                     <span className="metric-label">Abstieg</span>
                     <strong>{display.descent} <small>{units.elevation}</small></strong>
                   </div>
@@ -253,7 +297,7 @@ export function ElevationProfile({ activeRoute, profilePointDetails, setHoveredP
               <div className="elevation-card">
                 <div className="elevation-header">
                   <div className="elevation-heading">
-                    <span className="eyebrow">Höhenprofil</span>
+                    <span className="eyebrow">{detail ? 'Detailprofil' : 'Höhenprofil'}</span>
                     {canInspect && (
                       <span className="profile-help" onMouseEnter={() => setHelpDismissed(false)}>
                         <button
@@ -277,19 +321,59 @@ export function ElevationProfile({ activeRoute, profilePointDetails, setHoveredP
                           id="profile-instructions"
                           role="tooltip"
                         >
-                          Position anklicken oder mit Pfeiltasten wählen; Pos1 und Ende springen zum Anfang und Ende, Escape hebt die Auswahl auf.
+                          Ziehen markiert eine Teilstrecke. Position anklicken oder mit Pfeiltasten wählen,
+                          dann Start oder Ende setzen. Griffe mit Pfeiltasten verschieben, mit Umschalt
+                          in größeren Schritten. Pos1 und Ende springen zu den Grenzen. Esc hebt die Auswahl auf.
                         </span>
                       </span>
                     )}
                   </div>
+                  {canInspect && full && (
+                    <div className="profile-actions">
+                      {inspectedDistance !== null && (
+                        <>
+                          <button type="button" className="action-button"
+                            disabled={inspectedDistance >= (range?.end ?? full.length)}
+                            onClick={() => setBoundary('start', inspectedDistance)}>Start setzen</button>
+                          <button type="button" className="action-button"
+                            disabled={inspectedDistance <= (range?.start ?? 0)}
+                            onClick={() => setBoundary('end', inspectedDistance)}>Ende setzen</button>
+                        </>
+                      )}
+                      {range && (
+                        <>
+                          <button type="button" className="action-button" onClick={controls.toggleDetail}>
+                            {detail ? 'Gesamtprofil' : 'Detailansicht'}
+                          </button>
+                          <button type="button" className="action-button" onClick={() => {
+                            controls.changeRange(null)
+                            chartRef.current?.focus()
+                          }}>
+                            Auswahl aufheben
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
                 {canInspect && (
                 <>
                 {!hasRecordedElevations && (
                   <p className="profile-message">Keine vollständigen Höhenwerte vorhanden. Das Profil verwendet synthetische Ersatzwerte.</p>
                 )}
+                {detail && range && full && (
+                  <div className="profile-overview">
+                    <svg viewBox="0 0 560 48" preserveAspectRatio="none" aria-hidden="true">
+                      <path d={buildElevationPath(full.elevations, full.distances, full.length,
+                        getElevationScale(full.elevations), 560, 48, 42, 10, 3, 3)}
+                        fill="rgba(126, 231, 135, 0.16)" stroke="#7ee787" strokeWidth="1.5" />
+                    </svg>
+                    <ProfileRangeOverlay range={range} length={full.length} unit={units.distance} controls={controls} />
+                  </div>
+                )}
                 <div className={`profile-chart-area ${profilePointDetails ? 'has-selection' : ''}`}>
                   <svg
+                    ref={chartRef}
                     viewBox="0 0 560 190"
                     preserveAspectRatio="none"
                     className="elevation-chart"
@@ -303,13 +387,7 @@ export function ElevationProfile({ activeRoute, profilePointDetails, setHoveredP
                     aria-valuetext={pointDescription}
                     onKeyDown={(event) => {
                       let nextIndex: number
-                      if (event.key === 'Escape') {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        setSelection(null)
-                        clearProfileSelection()
-                        return
-                      } else if (event.key === 'Home') {
+                      if (event.key === 'Home') {
                         nextIndex = 0
                       } else if (event.key === 'End') {
                         nextIndex = elevations.length - 1
@@ -323,8 +401,18 @@ export function ElevationProfile({ activeRoute, profilePointDetails, setHoveredP
                       event.preventDefault()
                       selectIndex(nextIndex)
                     }}
+                    onPointerDown={(event) => {
+                      if (!activeMetrics) return
+                      const bounds = event.currentTarget.getBoundingClientRect()
+                      const fraction = profileFractionFromPointer(event.clientX, bounds)
+                      if (fraction === null) return
+                      event.currentTarget.focus()
+                      const width = bounds.width * (profileViewBox.width - profileViewBox.plotLeft - profileViewBox.plotRight) / profileViewBox.width
+                      controls.startDrag(event, (detail?.range.start ?? 0) + fraction * activeMetrics.length, width)
+                    }}
+                    {...controls.dragEvents}
                     onClick={(event) => {
-                      if (!activeRoute) return
+                      if (!activeMetrics || controls.suppressClick()) return
                       const fraction = profileFractionFromPointer(event.clientX, event.currentTarget.getBoundingClientRect())
                       if (fraction === null) return
                       if (fraction === 0 || fraction === 1) {
@@ -332,18 +420,16 @@ export function ElevationProfile({ activeRoute, profilePointDetails, setHoveredP
                         selectIndex(fraction === 0 ? 0 : elevations.length - 1)
                         return
                       }
-                      const details = profileDetailsAtFraction(activeRoute, fraction)
-                      if (!details) return
                       event.currentTarget.focus()
-                      selectIndex(indexForDistance(details.distance))
+                      selectIndex(indexForDistance(fraction * activeMetrics.length))
                     }}
                     onMouseMove={(event) => {
-                      if (!activeRoute || selectedIndex !== null) return
+                      if (!activeRoute || !activeMetrics || controls.drag || selectedIndex !== null) return
                       const bounds = event.currentTarget.getBoundingClientRect()
                       const fraction = profileFractionFromPointer(event.clientX, bounds)
-                      setHoveredProfilePoint(
-                        fraction === null ? null : profileDetailsAtFraction(activeRoute, fraction),
-                      )
+                      if (fraction === null) return setHoveredProfilePoint(null)
+                      const index = indexForDistance(fraction * activeMetrics.length)
+                      setHoveredProfilePoint(detail?.pointAt(index) ?? profileDetailsAtIndex(activeRoute, index))
                     }}
                     onMouseLeave={() => {
                       if (selectedIndex === null) setHoveredProfilePoint(null)
@@ -456,6 +542,14 @@ export function ElevationProfile({ activeRoute, profilePointDetails, setHoveredP
                       </>
                     )}
                   </svg>
+                  {range && full && !detail && (
+                    <ProfileRangeOverlay range={range} length={full.length} unit={units.distance} controls={controls} />
+                  )}
+                  {range && detail && controls.drag?.detail && (
+                    <ProfileRangeOverlay range={{
+                      start: range.start - detail.range.start, end: range.end - detail.range.start,
+                    }} length={detail.metrics.length} unit={units.distance} />
+                  )}
                   <div className="elevation-axis-overlay" aria-hidden="true">
                     {Array.from(
                       { length: Math.round((activeElevationScale.max - activeElevationScale.min) / activeElevationScale.step) + 1 },
@@ -540,8 +634,8 @@ export function ElevationProfile({ activeRoute, profilePointDetails, setHoveredP
                       }}
                     >
                       <span>{formatNumber(Math.round(elevationInUnit(profilePointDetails.elevation, units.elevation)))} {units.elevation} Höhe</span>
-                      <span>{formatNumber(distanceInUnit(profilePointDetails.distance, units.distance), 2)} {units.distance} ab Start</span>
-                      <span>{durationInUnit(profilePointDetails.elapsedMinutes, units.duration)} ab Start</span>
+                      <span>{pointDistance} {units.distance} {originLabel}</span>
+                      <span>{durationInUnit(profilePointDetails.elapsedMinutes, units.duration)} {originLabel}</span>
                     </div>
                   )}
                 </div>
