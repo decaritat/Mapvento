@@ -12,6 +12,7 @@ const routeOutlineColor = '#111820'
 type Props = {
   map: L.Map | null
   project: ProjectFile
+  setDragging: (dragging: boolean) => void
   sectionCoordinates?: Coordinate[]
   toolMode: ToolMode
   routePropertiesOpen: boolean
@@ -25,6 +26,7 @@ type Props = {
 export function useMapRouteLayers({
   map,
   project,
+  setDragging,
   sectionCoordinates,
   toolMode,
   routePropertiesOpen,
@@ -201,10 +203,12 @@ export function useMapRouteLayers({
             }, 350)
           }
           if (draggingWasEnabled) map.dragging.enable()
+          setDragging(false)
           activeDragCleanupRef.current = null
           cleanupDrag = null
         }
         activeDragCleanupRef.current = cleanupDrag
+        setDragging(true)
         document.addEventListener('mousemove', onDragMove)
         document.addEventListener('mouseup', onMouseUp)
         window.addEventListener('blur', onCancel)
@@ -247,7 +251,7 @@ export function useMapRouteLayers({
       routeLayersRef.current.forEach((layer) => layer.removeFrom(map))
       routeLayersRef.current = []
     }
-  }, [map, analyzing, insertNodeAtCoordinate, project.activeRouteId, project.routes, routePropertiesOpen, toolMode, clearRouteNodeFocus, activeDragCleanupRef, suppressNextRouteClickRef, suppressClickTimerRef])
+  }, [map, analyzing, insertNodeAtCoordinate, project.activeRouteId, project.routes, routePropertiesOpen, toolMode, clearRouteNodeFocus, activeDragCleanupRef, suppressNextRouteClickRef, suppressClickTimerRef, setDragging])
 
   useEffect(() => {
     const route = project.routes.find((item) => item.id === project.activeRouteId)

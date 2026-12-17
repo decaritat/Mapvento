@@ -105,6 +105,9 @@ before point-to-point overlap; point coordinates and project data are
 unchanged. The layout is recalculated on zoom, movement, and resize, and returns
 to the default when no collision remains.
 
+Editable POIs can be dragged to change its position. The marker moves locally
+until release; Escape restores its original position.
+
 The map measurement tool keeps its two points and preview in the Leaflet
 integration, outside the project data. It calculates distance and initial
 azimuth on a sphere with the same radius as route distances, and displays a
@@ -135,6 +138,33 @@ Implementation: [`routing.ts`](../src/domain/routing.ts),
 [`elevation.ts`](../src/domain/elevation.ts),
 [`routeMetrics.ts`](../src/domain/routeMetrics.ts), and
 [`routeSection.ts`](../src/domain/routeSection.ts).
+
+## Project history
+
+[`useProjectHistory`](../src/features/project-history/useProjectHistory.ts)
+owns the live project and one linear, in-memory history. Use `editProject`
+once for a completed user operation, `setProject` for view changes and
+routing results, and `replaceProject` only for a successful project switch.
+Saving does not clear history. The saved project, not the history position,
+is the reference for unsaved changes.
+
+[`projectHistory.ts`](../src/domain/projectHistory.ts) records inverse changes
+to project fields, individual routes and contiguous blocks of points. Edits
+preserve the order and identity of unaffected items. GPX insertion and its
+waypoints form one operation. Metadata changes leave live routing data alone.
+Replaying a geometry change captures the outgoing route with its latest results,
+preserves current visibility, and resets routing jobs for the restored route.
+Completed geometry is reused; missing segments can be requested again.
+Selection stays on the current route when possible, then falls back to the
+previous route or a non-hidden route. An empty active ID is valid when there
+are no routes or all remaining routes are hidden.
+
+Undo and redo share a limit of 100 steps and an estimated 32 MiB. The larger
+side of an edit is budgeted, not a copy of the whole project. Old steps expire
+first. A single oversized edit requires confirmation before clearing history;
+cancelling keeps both the project and history. If an asynchronous result
+outgrows the budget at replay, recalculable route data can be omitted from
+the inverse step. Imported GPX data is never reduced this way.
 
 ## Projects and GPX files
 

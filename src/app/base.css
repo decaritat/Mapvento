@@ -112,6 +112,40 @@
   gap: 10px;
 }
 
+.history-controls {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  margin: 0 14px 0 auto;
+}
+
+.history-controls button span {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 96px));
+  max-height: 10rem;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--panel-raised);
+  box-shadow: var(--shadow);
+  text-align: left;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.history-controls button:enabled:is(:hover, :focus-visible) span {
+  display: block;
+}
+
+.history-controls .icon-button,
 .header-menu-toggle.icon-button {
   display: grid;
   place-items: center;
@@ -120,12 +154,14 @@
   padding: 0;
 }
 
+.history-controls svg,
 .header-menu-toggle svg {
   width: 22px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .header-menu {

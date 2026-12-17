@@ -41,7 +41,6 @@ import {
   type Coordinate,
   type MapPoint,
   type ProfilePointDetails,
-  type ProjectFile,
   type Route,
   type RouteNode,
   type RouteSegmentMode,
@@ -53,6 +52,10 @@ import {
   DISTANCE_MARKER_MIN_STEP_KM,
 } from '../domain/routeMetrics'
 import { initialProject } from '../domain/project'
+import { withRoutingInputs } from '../domain/routeSegments'
+import { remainingActiveRoute, type HistoryDirection } from '../domain/projectHistory'
+import { useProjectHistory } from '../features/project-history/useProjectHistory'
+import { HistoryControls } from '../features/project-history/HistoryControls'
 import { useLeafletMap } from '../integrations/map/useLeafletMap'
 import { useProjectFiles } from '../features/project-files/useProjectFiles'
 import { uid } from '../domain/uid'
@@ -109,7 +112,9 @@ function App() {
       warning: stored.warning,
     }
   })
-  const [project, setProject] = useState<ProjectFile>(initial.project)
+  const { project, setProject, editProject, replaceProject, navigate, restoration, undoLabel, redoLabel } =
+    useProjectHistory(initial.project)
+  const [dragging, setDragging] = useState(false)
   const [settings, setSettings] = useState(initial.settings)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null)
@@ -247,8 +252,9 @@ function App() {
     }
   }, [])
 
-  const activeRoute =
-    project.routes.find((route) => route.id === project.activeRouteId) ?? project.routes[0]
+  const activeRoute = project.routes.find((route) => route.id === project.activeRouteId)
+  if (selectedNode && (selectedNode.routeId !== activeRoute?.id ||
+      !activeRoute.nodes.some((node) => node.id === selectedNode.nodeId))) setSelectedNode(null)
   const profile = useRouteProfile(activeRoute, elevationExpanded)
   const routePropertiesOpen = Boolean(routeEditor || pointEditor)
   const selectedPointDetails = useMemo(() => {
@@ -278,7 +284,7 @@ function App() {
         routeId,
       })
     },
-  }, projectGeneration)
+  }, projectGeneration, restoration)
 
   const bannerRoute = errorBanner?.action === 'routing-retry'
     ? project.routes.find((route) => route.id === errorBanner.routeId)
@@ -341,34 +347,28 @@ function App() {
     const route = project.routes.find((item) => item.id === routeId)
     if ((toolMode !== 'route' && toolMode !== 'straight') || !route?.editable || route.visibility === 'hidden') {
       setNotice('Aktiviere die Routenbearbeitung, um Routenpunkte zu ändern.')
-      return
+      return false
     }
-    setProject((current) => ({
+    const node = route.nodes.find((item) => item.id === nodeId)
+    if (!node || (node.coordinate[0] === coordinate[0] && node.coordinate[1] === coordinate[1])) return false
+    if (!editProject(`Routenpunkt auf „${route.name}“ verschoben`, (current) => ({
       ...current,
       routes: current.routes.map((route) =>
         route.id === routeId
-          ? {
-              ...route,
-              nodes: route.nodes.map((node) =>
-                node.id === nodeId ? { ...node, coordinate } : node,
-              ),
-              geometry: undefined,
-              elevations: undefined,
-              timestamps: undefined,
-              routingState: 'idle',
-              routingError: undefined,
-              routingFailures: undefined,
-            }
+          ? withRoutingInputs(route, route.nodes.map((node) =>
+              node.id === nodeId ? { ...node, coordinate } : node,
+            ))
           : route,
       ),
-    }))
+    }))) return false
     setNotice('Routenpunkt verschoben; die angrenzenden Segmente werden aktualisiert.')
-  }, [project.routes, toolMode, setNotice])
+    return true
+  }, [project.routes, toolMode, setNotice, editProject])
 
   const insertNodeAtCoordinate = useCallback((routeId: string, coordinate: Coordinate, neighbors: [string, string]) => {
     const route = project.routes.find((item) => item.id === routeId)
     if ((toolMode !== 'route' && toolMode !== 'straight') || !route?.editable || route.visibility === 'hidden') return
-    setProject((current) => ({
+    if (!editProject(`Routenpunkt auf „${route.name}“ eingefügt`, (current) => ({
       ...current,
       routes: current.routes.map((route) => {
         if (route.id !== routeId || !route.editable || route.visibility === 'hidden' || current.activeRouteId !== routeId) return route
@@ -381,20 +381,11 @@ function App() {
           coordinate,
           ...(toolMode === 'straight' ? { segmentMode: 'straight' } : {}),
         }
-        return {
-          ...route,
-          nodes: [...route.nodes.slice(0, insertIndex), node, ...route.nodes.slice(insertIndex)],
-          geometry: undefined,
-          elevations: undefined,
-          timestamps: undefined,
-          routingState: 'idle',
-          routingError: undefined,
-          routingFailures: undefined,
-        }
+        return withRoutingInputs(route, [...route.nodes.slice(0, insertIndex), node, ...route.nodes.slice(insertIndex)])
       }),
-    }))
+    }))) return
     setNotice('Neuer Routenpunkt gesetzt; die Abschnitte werden aktualisiert.')
-  }, [project.routes, toolMode, setNotice])
+  }, [project.routes, toolMode, setNotice, editProject])
 
   const clearSearchLayerRef = useRef<() => void>(() => {})
   const placeSearch = usePlaceSearch(() => clearSearchLayerRef.current())
@@ -412,7 +403,7 @@ function App() {
     searchPlaces,
   } = placeSearch
   const {   mapContainer, map: leafletMap, focusRouteOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom, osmPlaces } = useLeafletMap({
-    project, setProject, activeRoute, layerId, mapLayerRetry, toolMode, routePropertiesOpen, projectGeneration,
+    project, editProject, setDragging, activeRoute, layerId, mapLayerRetry, toolMode, routePropertiesOpen, projectGeneration,
     start: initial.settings.start, units: settings.units, placesDiagnostics: settings.developer.placesDiagnostics,
     mapHoveredPoint: hoveredProfilePoint, sectionCoordinates: profile.section?.coordinates,
     selectedNode, contextMenu, setSelectedNode, setContextMenu,
@@ -433,6 +424,7 @@ function App() {
   function cycleVisibility(route: Route) {
     setProject((current) => ({
       ...current,
+      activeRouteId: current.activeRouteId || route.id,
       routes: current.routes.map((item) => item.id !== route.id ? item : {
         ...item,
         visibility: item.visibility === 'hidden' ? 'visible' : item.visibility === 'muted' ? 'hidden' : 'muted',
@@ -452,48 +444,32 @@ function App() {
       setNotice('Aktiviere die Routenbearbeitung, um Routenpunkte zu löschen.')
       return
     }
-    setProject((current) => ({
+    if (!editProject(`Routenpunkt auf „${route.name}“ gelöscht`, (current) => ({
       ...current,
       routes: current.routes.map((route) =>
         route.id === routeId
-          ? {
-              ...route,
-              nodes: route.nodes.filter((node) => node.id !== nodeId),
-              geometry: undefined,
-              elevations: undefined,
-              timestamps: undefined,
-              routingState: 'idle',
-              routingError: undefined,
-              routingFailures: undefined,
-            }
+          ? withRoutingInputs(route, route.nodes.filter((node) => node.id !== nodeId))
           : route,
       ),
-    }))
+    }))) return
     setSelectedNode((current) =>
       current?.routeId === routeId && current.nodeId === nodeId ? null : current,
     )
     setNotice('Routenpunkt gelöscht; die Route wird aktualisiert.')
-  }, [project.routes, toolMode, setNotice])
+  }, [project.routes, toolMode, setNotice, editProject])
 
   function changeSegmentMode(mode: RouteSegmentMode) {
-    if (!contextMenu) return
+    if (!contextMenu || contextMenu.routeId !== activeRoute?.id) return
     const { routeId, nodeId } = contextMenu
-    setProject((current) => ({
+    editProject(`Verbindung auf „${activeRoute.name}“ geändert`, (current) => ({
       ...current,
       routes: current.routes.map((route) => {
         const index = route.nodes.findIndex((node) => node.id === nodeId)
         if (route.id !== routeId || !route.editable || route.visibility === 'hidden' || index <= 0 ||
             (route.nodes[index].segmentMode ?? 'routed') === mode) return route
-        return {
-          ...route,
-          nodes: route.nodes.map((node) => node.id === nodeId ? { ...node, segmentMode: mode } : node),
-          geometry: undefined,
-          elevations: undefined,
-          timestamps: undefined,
-          routingState: 'idle',
-          routingError: undefined,
-          routingFailures: undefined,
-        }
+        return withRoutingInputs(route, route.nodes.map((node) =>
+          node.id === nodeId ? { ...node, segmentMode: mode } : node,
+        ))
       }),
     }))
     setContextMenu(null)
@@ -529,11 +505,11 @@ function App() {
       distanceMarkerMode: 'auto',
       distanceMarkerStepKm: 1,
     }
-    setProject((current) => ({
+    if (!editProject(`Route „${route.name}“ angelegt`, (current) => ({
       ...current,
       routes: [...current.routes, route],
       activeRouteId: route.id,
-    }))
+    }))) return
     activateToolMode('route')
     setNotice('Neue Route aktiv. Klicke auf die Karte, um Routenpunkte zu setzen.')
   }
@@ -553,15 +529,13 @@ function App() {
     }
   }
 
-  function deleteRoute(routeId: string) {
+  function deleteRoute({ id: routeId, name }: Route) {
     const remainingRoutes = project.routes.filter((route) => route.id !== routeId)
-    const nextActiveRouteId =
-      project.activeRouteId === routeId ? (remainingRoutes[0]?.id ?? '') : project.activeRouteId
-    setProject((current) => ({
+    if (!editProject(`Route „${name}“ gelöscht`, (current) => ({
       ...current,
       routes: remainingRoutes,
-      activeRouteId: nextActiveRouteId,
-    }))
+      activeRouteId: remainingActiveRoute(remainingRoutes, current.activeRouteId, ''),
+    }))) return
     setRouteEditor((current) => (current?.routeId === routeId ? null : current))
     setSelectedNode((current) => (current?.routeId === routeId ? null : current))
     setNotice('Route gelöscht.')
@@ -574,11 +548,11 @@ function App() {
   }
 
   function saveProjectName() {
-    setProject((current) => ({
+    if (!editProject('Projekteigenschaften geändert', (current) => ({
       ...current,
       name: projectNameDraft.trim() || current.name,
       description: projectDescriptionDraft.slice(0, 180),
-    }))
+    }))) return
     setEditingProjectName(false)
   }
 
@@ -600,8 +574,19 @@ function App() {
     importProject,
     getExportContext,
   } = useProjectFiles({
-    project, activeRoute, setProject, setLayerId, setNotice, reportProblem,
-    onProjectReplaced: () => setProjectGeneration((generation) => generation + 1),
+    project, activeRoute, replaceProject, editProject, setLayerId, setNotice, reportProblem,
+    onProjectReplaced: () => {
+      setProjectGeneration((generation) => generation + 1)
+      cancelProjectNameEdit()
+      setRouteEditor(null)
+      setPointEditor(null)
+      setPoiIconPickerOpen(false)
+      setOpenRouteMenu(null)
+      setSelectedNode(null)
+      setHoveredProfilePoint(null)
+      setContextMenu(null)
+      setErrorBanner(null)
+    },
   })
 
   function projectWithDraft() {
@@ -647,8 +632,9 @@ function App() {
       name: projectNameDraft.trim() || project.name,
       description: projectDescriptionDraft.slice(0, 180),
     } : project
-    if (isTauri() || !isProjectDirty(projectToSave)) return
+    if (isTauri()) return
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!isProjectDirty(projectToSave)) return
       event.preventDefault()
       event.returnValue = ''
     }
@@ -682,15 +668,15 @@ function App() {
 
   async function createNewProject() {
     const { projectToSave, isCurrent } = projectWithDraft()
-    if (!await newProject(projectToSave, isCurrent, () => askBeforeProjectChange('new'))) return
-    cancelProjectNameEdit()
-    setRouteEditor(null)
-    setPointEditor(null)
+    await newProject(projectToSave, isCurrent, () => askBeforeProjectChange('new'))
+  }
+
+  function navigateHistory(direction: HistoryDirection) {
+    const label = navigate(direction)
+    if (!label) return
     setOpenRouteMenu(null)
-    setSelectedNode(null)
-    setHoveredProfilePoint(null)
     setContextMenu(null)
-    setErrorBanner(null)
+    setNotice(`${direction === 'undo' ? 'Rückgängig' : 'Wiederholt'}: ${label}`)
   }
 
   function confirmDeleteRoute(route: Route) {
@@ -700,7 +686,7 @@ function App() {
       setNotice('Entfernen der Route abgebrochen.')
       return
     }
-    deleteRoute(route.id)
+    deleteRoute(route)
   }
 
   function showRouteProperties(route: Route) {
@@ -741,14 +727,15 @@ function App() {
       ...pointEditor.draft,
       name: pointEditor.draft.name.trim() || 'Neuer POI',
       description: pointEditor.draft.description.slice(0, 180),
-      icon: getPoiIcon(pointEditor.draft.icon).id,
+      icon: pointEditor.draft.icon ? getPoiIcon(pointEditor.draft.icon).id : undefined,
     }
-    setProject((current) => ({
+    const label = `POI „${point.name}“ ${pointEditor.isNew ? 'angelegt' : 'geändert'}`
+    if (!editProject(label, (current) => ({
       ...current,
       points: pointEditor.isNew
         ? [...current.points, point]
         : current.points.map((item) => (item.id === point.id ? point : item)),
-    }))
+    }))) return
     setPointEditor(null)
     setNotice(pointEditor.isNew ? 'POI angelegt.' : 'POI aktualisiert.')
   }
@@ -759,10 +746,10 @@ function App() {
       if (point) setNotice('Schreibgeschützte GPX-POIs können nicht gelöscht werden.')
       return
     }
-    setProject((current) => ({
+    if (!editProject(`POI „${point.name}“ gelöscht`, (current) => ({
       ...current,
       points: current.points.filter((point) => point.id !== pointId),
-    }))
+    }))) return
     setPointEditor(null)
     setNotice('POI gelöscht.')
   }
@@ -787,43 +774,17 @@ function App() {
       )
       return
     }
-    setProject((current) => ({
+    const { name, description, type, color, customColor, showDistanceMarkers, distanceMarkerMode, distanceMarkerStepKm } = routeEditor.draft
+    if (!editProject(`Eigenschaften von „${name}“ geändert`, (current) => ({
       ...current,
-      routes: current.routes.map((route) =>
-        route.id !== routeEditor.routeId
-          ? route
-          : route.editable
-            ? {
-                ...route,
-                name: routeEditor.draft.name,
-                description: routeEditor.draft.description,
-                type: routeEditor.draft.type,
-                color: routeEditor.draft.color,
-                customColor: routeEditor.draft.customColor,
-                showDistanceMarkers: routeEditor.draft.showDistanceMarkers,
-                distanceMarkerMode: routeEditor.draft.distanceMarkerMode,
-                distanceMarkerStepKm: routeEditor.draft.distanceMarkerStepKm,
-                ...(route.type !== routeEditor.draft.type
-                  ? {
-                      geometry: undefined,
-                      elevations: undefined,
-                      timestamps: undefined,
-                      routingState: 'idle' as const,
-                      routingError: undefined,
-                      routingFailures: undefined,
-                    }
-                  : {}),
-              }
-            : {
-                ...route,
-                color: routeEditor.draft.color,
-                customColor: routeEditor.draft.customColor,
-                showDistanceMarkers: routeEditor.draft.showDistanceMarkers,
-                distanceMarkerMode: routeEditor.draft.distanceMarkerMode,
-                distanceMarkerStepKm: routeEditor.draft.distanceMarkerStepKm,
-              },
-      ),
-    }))
+      routes: current.routes.map((route) => {
+        if (route.id !== routeEditor.routeId) return route
+        const styled = { ...route, color, customColor, showDistanceMarkers, distanceMarkerMode, distanceMarkerStepKm }
+        if (!route.editable) return styled
+        const updated = { ...styled, name, description }
+        return route.type === type ? updated : withRoutingInputs(updated, route.nodes, type)
+      }),
+    }))) return
     setRouteEditor(null)
   }
 
@@ -870,6 +831,8 @@ function App() {
     }
   }
 
+  const dialogOpen = routePropertiesOpen || aboutOpen || cacheOpen || settingsOpen || routeCreationDialogOpen ||
+    exitDialogOpen || projectChangeDialogOpen || Boolean(availableUpdate) || Boolean(osmPlaces.selectedPlace)
   return (
     <>
       <input
@@ -885,7 +848,7 @@ function App() {
       />
       <div
         className="app-shell"
-        inert={routePropertiesOpen || aboutOpen || cacheOpen || settingsOpen || routeCreationDialogOpen || exitDialogOpen || projectChangeDialogOpen || Boolean(availableUpdate) || Boolean(osmPlaces.selectedPlace)}
+        inert={dialogOpen}
         onClick={() => contextMenu && setContextMenu(null)}
       >
 
@@ -902,7 +865,11 @@ function App() {
         saveProject={() => { void saveProject(projectWithDraft().projectToSave) }}
         saveProjectAs={() => { void saveProject(projectWithDraft().projectToSave, true) }} importProject={importProject}
         openCache={() => setCacheOpen(true)} openAbout={() => setAboutOpen(true)} openSettings={() => setSettingsOpen(true)}
-        desktop={isTauri()} exitApp={() => { void exitApp() }} />
+        desktop={isTauri()} exitApp={() => { void exitApp() }}>
+        <HistoryControls undoLabel={undoLabel} redoLabel={redoLabel}
+          blocked={dialogOpen || Boolean(imageExportRoute) || editingProjectName || dragging}
+          onNavigate={navigateHistory} />
+      </ProjectHeader>
 
       <main className={`workspace${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
         <aside className="sidebar" id="route-sidebar">
@@ -1143,6 +1110,7 @@ function App() {
           </section>
 
           <ElevationProfile key={activeRoute?.id} activeRoute={activeRoute} profilePointDetails={profilePointDetails}
+            setDragging={setDragging}
             profile={profile}
             setHoveredProfilePoint={setHoveredProfilePoint}
             clearProfileSelection={() => { setHoveredProfilePoint(null); setSelectedNode(null) }}

@@ -1,16 +1,19 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import type { MutableRefObject } from 'react'
 import type { NodeContextMenu, NodeSelection, ToolMode } from '../../app/appTypes'
 import { projectCoordinate } from '../../domain/mapCoordinates'
 import { getDisplayedRouteCoordinates, type Coordinate, type MapPoint, type ProjectFile } from '../../domain/routeModel'
 import { createPoiMarkerIcon, watchPoiMarkerLayout, type PoiMarkerEntry } from './poiMarkerLayout'
-import { getPoiIcon } from './poiIcons'
 import type { PoiPlacement } from './poiCollisionLayout'
+import type { EditProject } from '../../features/project-history/useProjectHistory'
 
 type Props = {
   map: L.Map | null
   project: ProjectFile
+  editProject: EditProject
+  setDragging: (dragging: boolean) => void
+  suppressClickTimerRef: MutableRefObject<number | null>
   routePropertiesOpen: boolean
   toolMode: ToolMode
   selectedNode: NodeSelection | null
@@ -20,7 +23,7 @@ type Props = {
   setSelectedNode: (selection: NodeSelection | null) => void
   setContextMenu: (menu: NodeContextMenu | null) => void
   setNotice: (notice: string) => void
-  updateNode: (routeId: string, nodeId: string, coordinate: Coordinate) => void
+  updateNode: (routeId: string, nodeId: string, coordinate: Coordinate) => boolean
   openPointEditor: (point: MapPoint, isNew: boolean, clientX: number, clientY: number) => void
   clearRouteNodeFocus: () => void
   activeDragCleanupRef: MutableRefObject<(() => void) | null>
@@ -30,6 +33,9 @@ type Props = {
 export function useMapPointLayers({
   map,
   project,
+  editProject,
+  setDragging,
+  suppressClickTimerRef,
   routePropertiesOpen,
   toolMode,
   selectedNode,
@@ -48,6 +54,11 @@ export function useMapPointLayers({
   const markersRef = useRef<L.Layer[]>([])
   const routeNodeMarkersRef = useRef(new Map<string, { marker: L.Marker; routeId: string; nodeId: string }>())
   const poiPlacementsRef = useRef(new Map<string, PoiPlacement>())
+  // A routing response must not tear down the marker under the pointer.
+  // The commit still applies to the latest project, not this render snapshot.
+  const [held, setHeld] = useState<{ routes: ProjectFile['routes']; move: Props['updateNode'] } | null>(null)
+  const routes = held?.routes ?? project.routes
+  const move = held?.move ?? updateNode
 
   useEffect(() => {
     if (!map) return
@@ -57,7 +68,51 @@ export function useMapPointLayers({
     markersRef.current = []
     routeNodeMarkers.clear()
     const markerDragCleanups: Array<() => void> = []
-    project.routes.forEach((route) => {
+    function bindDrag(marker: L.Marker, commit: (coordinate: Coordinate) => boolean) {
+      if (!marker.options.draggable) return
+      const element = marker.getElement()
+      const original = marker.getLatLng()
+      const clearDrag = () => {
+        document.removeEventListener('mouseup', clearDrag)
+        window.removeEventListener('blur', cancelDrag)
+        if (activeDragCleanupRef.current === cancelDrag) {
+          activeDragCleanupRef.current = null
+          setHeld(null)
+          setDragging(false)
+        }
+      }
+      const cancelDrag = () => {
+        marker.dragging?.disable()
+        marker.setLatLng(original)
+        marker.dragging?.enable()
+        clearDrag()
+      }
+      const startDrag = (event?: MouseEvent) => {
+        if (activeDragCleanupRef.current || (event && (event.button !== 0 || event.shiftKey))) return
+        activeDragCleanupRef.current = cancelDrag
+        setHeld({ routes, move })
+        setDragging(true)
+        document.addEventListener('mouseup', clearDrag)
+        window.addEventListener('blur', cancelDrag)
+      }
+      element?.addEventListener('mousedown', startDrag, true)
+      marker.on('dragstart', () => startDrag())
+      marker.on('dragend', () => {
+        clearDrag()
+        suppressNextRouteClickRef.current = true
+        if (suppressClickTimerRef.current !== null) window.clearTimeout(suppressClickTimerRef.current)
+        suppressClickTimerRef.current = window.setTimeout(() => {
+          suppressNextRouteClickRef.current = false
+          suppressClickTimerRef.current = null
+        }, 350)
+        if (!commit(projectCoordinate(marker.getLatLng()))) marker.setLatLng(original)
+      })
+      markerDragCleanups.push(() => {
+        element?.removeEventListener('mousedown', startDrag, true)
+        if (activeDragCleanupRef.current === cancelDrag) cancelDrag()
+      })
+    }
+    routes.forEach((route) => {
       if (!route.editable || route.visibility === 'hidden') return
       const active = route.id === project.activeRouteId
       route.nodes.forEach((node, index) => {
@@ -117,25 +172,9 @@ export function useMapPointLayers({
         }
         const markerElement = marker.getElement()
         markerElement?.setAttribute('aria-label', markerLabel)
-        let cancelDrag: (() => void) | null = null
-        const clearDrag = () => {
-          document.removeEventListener('mouseup', clearDrag)
-          if (activeDragCleanupRef.current === cancelDrag) activeDragCleanupRef.current = null
-          cancelDrag = null
-        }
         const onMouseDown = (event: MouseEvent) => {
           if (event.button !== 0) return
           pointerDownRouteNodeRef.current = nodeKey
-          if (event.shiftKey || !marker.dragging?.enabled() || activeDragCleanupRef.current) return
-          const original = marker.getLatLng()
-          cancelDrag = () => {
-            marker.dragging?.disable()
-            marker.setLatLng(original)
-            marker.dragging?.enable()
-            clearDrag()
-          }
-          activeDragCleanupRef.current = cancelDrag
-          document.addEventListener('mouseup', clearDrag)
         }
         const onKeyDown = (event: KeyboardEvent) => {
           if (routePropertiesOpen || (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10'))) return
@@ -165,27 +204,45 @@ export function useMapPointLayers({
             nodeId: node.id,
           })
         })
-        marker.on('dragend', () => {
-          clearDrag()
-          const coordinate = marker.getLatLng()
-          updateNode(route.id, node.id, projectCoordinate(coordinate))
-        })
-        markerDragCleanups.push(() => cancelDrag?.())
+        bindDrag(marker, (coordinate) => move(route.id, node.id, coordinate))
       })
     })
     project.points.forEach((point) => {
-      const icon = getPoiIcon(point.icon)
       const marker = L.marker([point.coordinate[1], point.coordinate[0]], {
+        draggable: point.editable !== false && !routePropertiesOpen && toolMode !== 'measure' && toolMode !== 'pan',
+        title: point.name,
         interactive: toolMode !== 'measure',
         keyboard: toolMode !== 'measure',
         icon: createPoiMarkerIcon(point),
       }).addTo(map)
       poiMarkers.push({ point, marker })
+      const element = marker.getElement()
+      element?.setAttribute('aria-label', `POI ${point.name}`)
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (routePropertiesOpen || toolMode === 'measure' || activeDragCleanupRef.current ||
+            (event.key !== 'Enter' && event.key !== ' ')) return
+        event.preventDefault()
+        event.stopPropagation()
+        const bounds = element?.getBoundingClientRect()
+        if (bounds) openPointEditor(point, false, bounds.right, bounds.bottom)
+      }
+      element?.addEventListener('keydown', onKeyDown)
+      marker.once('remove', () => element?.removeEventListener('keydown', onKeyDown))
+      bindDrag(marker, (coordinate) => {
+        if (point.coordinate[0] === coordinate[0] && point.coordinate[1] === coordinate[1]) return false
+        const accepted = editProject(`POI „${point.name}“ verschoben`, (current) => ({
+          ...current,
+          points: current.points.map((item) => item.id === point.id ? { ...item, coordinate } : item),
+        }))
+        if (accepted) setNotice('POI verschoben.')
+        return accepted
+      })
       marker.on('click', (event: L.LeafletMouseEvent) => {
         if (routePropertiesOpen) return
         event.originalEvent.stopPropagation()
+        if (suppressNextRouteClickRef.current) return
         openPointEditor(
-          { ...point, icon: icon.id },
+          point,
           false,
           event.originalEvent.clientX,
           event.originalEvent.clientY,
@@ -196,7 +253,7 @@ export function useMapPointLayers({
     const stopWatchingPoiLayout = watchPoiMarkerLayout(
       map,
       poiMarkers,
-      project.routes.filter((route) => route.visibility !== 'hidden').map((route) => ({
+      routes.filter((route) => route.visibility !== 'hidden').map((route) => ({
         coordinates: getDisplayedRouteCoordinates(route),
         width: route.id === project.activeRouteId ? 6 : 5,
       })),
@@ -209,7 +266,7 @@ export function useMapPointLayers({
       markersRef.current = []
       routeNodeMarkers.clear()
     }
-  }, [map, project.activeRouteId, project.points, project.routes, routePropertiesOpen, toolMode, updateNode, openPointEditor, setSelectedNode, setContextMenu, setNotice, clearRouteNodeFocus, selectedNodeRef, focusedRouteNodeRef, pointerDownRouteNodeRef, activeDragCleanupRef, suppressNextRouteClickRef])
+  }, [map, project.activeRouteId, project.points, routes, routePropertiesOpen, toolMode, move, openPointEditor, setSelectedNode, setContextMenu, setNotice, clearRouteNodeFocus, selectedNodeRef, focusedRouteNodeRef, pointerDownRouteNodeRef, activeDragCleanupRef, suppressNextRouteClickRef, suppressClickTimerRef, editProject, setDragging])
 
   useEffect(() => {
     const routeNodeMarkers = routeNodeMarkersRef.current
@@ -223,7 +280,7 @@ export function useMapPointLayers({
     const focusedMarker = routeNodeMarkers.get(focusedRouteNodeRef.current)?.marker
     if (focusedMarker) focusedMarker.getElement()?.focus()
     else focusedRouteNodeRef.current = null
-  }, [selectedNode, project.activeRouteId, project.routes, project.points, focusedRouteNodeRef])
+  }, [selectedNode, project.activeRouteId, routes, project.points, focusedRouteNodeRef])
 
   return routeNodeMarkersRef
 }

@@ -39,6 +39,127 @@ describe('application interactions', () => {
     vi.unstubAllGlobals()
   })
 
+  it('omits coordinates from the POI dialog and records map drags separately from property edits', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.stubGlobal('scrollTo', vi.fn())
+    const mapSpy = vi.spyOn(L, 'map')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const undo = () => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts="Control+Z"]')!
+    const redo = () => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts^="Control+Y"]')!
+    const shortcut = async (key: string, shiftKey = false, target: EventTarget = window) => {
+      await act(async () => { target.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, shiftKey, bubbles: true })) })
+    }
+    try {
+      await act(async () => root.render(<App />))
+      const map: L.Map = mapSpy.mock.results[0].value
+      const original = L.latLng(49.345678901234, 8.75)
+      const click = () => act(async () => {
+        map.fire('click', { latlng: original, originalEvent: new MouseEvent('click') })
+      })
+      const poi = () => {
+        const layers: L.Marker[] = []
+        map.eachLayer((layer) => {
+          if (layer instanceof L.Marker && layer.getElement()?.classList.contains('point-marker-wrapper')) layers.push(layer)
+        })
+        expect(layers).toHaveLength(1)
+        return layers[0]
+      }
+      expect(undo().disabled).toBe(true)
+      await click()
+      await act(async () => button(container, 'Punkt oder POI setzen').click())
+      await click()
+      const save = button(document, 'POI-Eigenschaften übernehmen')
+      const title = document.querySelector<HTMLInputElement>('[aria-label="POI-Titel"]')!
+      expect(Array.from(document.querySelectorAll('.poi-editor input'))).toEqual([title])
+      expect(document.querySelector('.poi-editor')!.textContent).not.toMatch(/Breitengrad|Längengrad|49[,.]345|8[,.]75/)
+      await shortcut('z', false, title)
+      expect(container.querySelectorAll('.route-node')).toHaveLength(1)
+      await changeText(title, 'Quelle')
+      await act(async () => save.click())
+      expect(poi().getLatLng()).toEqual(original)
+      expect(poi().dragging?.enabled()).toBe(true)
+      await act(async () => { poi().fire('dragstart').setLatLng([50, 9]) })
+      expect(undo().disabled).toBe(true)
+      await shortcut('z')
+      await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+      expect(poi().getLatLng()).toEqual(original)
+      await act(async () => { poi().fire('dragstart').setLatLng([51, 10]).fire('dragend') })
+      expect(undo().ariaLabel).toContain('Quelle')
+      expect(document.querySelector('.poi-editor')).toBeNull()
+      await shortcut('z')
+      expect(poi().getLatLng()).toEqual(original)
+      await shortcut('Z', true)
+      expect(poi().getLatLng()).toEqual(L.latLng(51, 10))
+      await act(async () => undo().click())
+      await act(async () => undo().click())
+      expect(container.querySelector('.point-marker')).toBeNull()
+      expect(container.querySelectorAll('.route-node')).toHaveLength(1)
+      await shortcut('z')
+      expect(container.querySelector('.route-node')).toBeNull()
+      await shortcut('y')
+      await act(async () => redo().click())
+      expect(poi().getLatLng()).toEqual(original)
+      await act(async () => {
+        poi().getElement()!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+        poi().getElement()!.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+        poi().getElement()!.click()
+      })
+      expect(document.querySelector('.poi-editor')!.textContent).not.toMatch(/Breitengrad|Längengrad|49[,.]345|8[,.]75/)
+      await changeText(document.querySelector<HTMLInputElement>('[aria-label="POI-Titel"]')!, 'Brunnen')
+      await act(async () => button(document, 'POI-Eigenschaften übernehmen').click())
+      expect(poi().getLatLng()).toEqual(original)
+      expect(redo().disabled).toBe(true)
+      expect(container.querySelector('.point-marker-label')?.textContent).toBe('Brunnen')
+      await shortcut('z')
+      expect(container.querySelector('.point-marker-label')?.textContent).toBe('Quelle')
+      await act(async () => {
+        poi().getElement()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      })
+      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      await act(async () => button(document, 'POI löschen').click())
+      expect(container.querySelector('.point-marker')).toBeNull()
+      await shortcut('z')
+      expect(poi().getLatLng()).toEqual(original)
+      expect(document.querySelector('.poi-editor')).toBeNull()
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
+  it('undoes a GPX import atomically and restores its read-only waypoints without a second file read', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<App />))
+      const text = vi.fn(async () => `<gpx><wpt lat="49" lon="8"><name>Wasser</name></wpt>
+        <trk><name>Weinsteig</name><trkseg><trkpt lat="49" lon="8"/><trkpt lat="50" lon="9"/></trkseg></trk></gpx>`)
+      const input = container.querySelector<HTMLInputElement>('input[accept^=".gpx"]')!
+      Object.defineProperty(input, 'files', { value: [{ text }] })
+      await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })) })
+      expect(container.querySelector('.route-entry.selected')?.textContent).toContain('Weinsteig')
+      await act(async () => button(container, 'Rückgängig: GPX „Weinsteig“ importiert').click())
+      expect(container.querySelectorAll('.route-entry')).toHaveLength(1)
+      expect(container.querySelector('.route-entry.selected')?.textContent).toContain(initialProject.routes[0].name)
+      expect(container.querySelector('.point-marker')).toBeNull()
+      await act(async () => button(container, 'Wiederholen: GPX „Weinsteig“ importiert').click())
+      expect(text).toHaveBeenCalledOnce()
+      expect(container.querySelectorAll('.route-entry')).toHaveLength(2)
+      const marker = container.querySelector<HTMLElement>('.point-marker-wrapper')!
+      expect(marker.classList.contains('leaflet-marker-draggable')).toBe(false)
+      await act(async () => marker.click())
+      expect(document.querySelector('.poi-editor .lock-badge')).not.toBeNull()
+      expect(document.querySelector('.poi-editor')!.textContent).not.toMatch(/Breitengrad|Längengrad|49°|8°/)
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
   it('updates the map when its container changes size and disconnects on unmount', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     let notify!: ResizeObserverCallback
@@ -503,8 +624,7 @@ describe('application interactions', () => {
       expect(editor.querySelector<HTMLTextAreaElement>('[aria-label="POI-Beschreibung"]')?.value).toBe('Kleine Gaststätte')
       expect(editor.querySelector('.poi-icon-picker-current')?.textContent).toContain('Restaurant')
       expect(editor.querySelector('.poi-icon-picker-toggle svg')).toBeNull()
-      expect(editor.querySelector('[aria-label="POI-Breitengrad"]')).toBeNull()
-      expect(editor.querySelector('[aria-label="POI-Längengrad"]')).toBeNull()
+      expect(editor.querySelectorAll('input:not([aria-label="POI-Titel"])')).toHaveLength(0)
       expect(editor.textContent).not.toContain('OpenStreetMap')
       expect(container.querySelectorAll('.point-marker')).toHaveLength(0)
 
@@ -540,8 +660,7 @@ describe('application interactions', () => {
       await act(async () => savedMarker!.fire('click', { originalEvent: new MouseEvent('click') }))
       expect(document.querySelector('[aria-label="POI Rastplatz bearbeiten"]')).not.toBeNull()
       const savedEditor = document.querySelector<HTMLElement>('[aria-label="POI Rastplatz bearbeiten"]')!
-      expect(savedEditor.querySelector('[aria-label="POI-Breitengrad"]')).toBeNull()
-      expect(savedEditor.querySelector('[aria-label="POI-Längengrad"]')).toBeNull()
+      expect(savedEditor.querySelectorAll('input:not([aria-label="POI-Titel"])')).toHaveLength(0)
       expect(savedEditor.textContent).not.toContain('OpenStreetMap')
     } finally {
       await act(async () => root.unmount())
@@ -1522,7 +1641,11 @@ describe('application interactions', () => {
       await changeText(document.querySelector<HTMLTextAreaElement>('[aria-label="Routenbeschreibung"]')!, 'Am See')
       await act(async () => button(document, 'Routeneigenschaften übernehmen').click())
       expect(container.textContent).toContain('Neue Tour')
+      await act(async () => button(container, 'Rückgängig: Eigenschaften von „Neue Tour“ geändert').click())
+      expect(container.querySelector('.route-card-title')?.textContent).toBe(initialProject.routes[0].name)
+      await act(async () => button(container, 'Wiederholen: Eigenschaften von „Neue Tour“ geändert').click())
       await openProperties('Neue Tour')
+      expect(document.querySelector<HTMLTextAreaElement>('[aria-label="Routenbeschreibung"]')?.value).toBe('Am See')
       await changeText(document.querySelector<HTMLInputElement>('[aria-label="Routenname"]')!, 'Verworfene Tour')
       await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
       expect(document.querySelector('[aria-label="Routenname"]')).toBeNull()
@@ -2273,6 +2396,12 @@ describe('application interactions', () => {
       await act(async () => container.querySelector<HTMLButtonElement>('.profile-actions button')!.click())
       expect(document.activeElement).toBe(chart)
       expect(container.querySelector('.profile-message')?.textContent).toContain('synthetische Ersatzwerte')
+      await act(async () => button(container, 'Aktionen für Anstieg').click())
+      await act(async () => document.querySelector<HTMLButtonElement>('[role="menuitem"]')!.click())
+      await act(async () => button(document, 'Orange, #ffb86c').click())
+      await act(async () => button(document, 'Routeneigenschaften übernehmen').click())
+      expect(container.querySelector('.route-section')?.getAttribute('stroke')).toBe('#ffb86c')
+      await act(async () => button(container, 'Rückgängig: Eigenschaften von „Anstieg“ geändert').click())
       await act(async () => button(container, 'Anstieg: Route grau darstellen').click())
       expect(container.querySelector('.route-section')?.getAttribute('stroke')).toBe(route.color)
       await act(async () => button(container, 'Anstieg: Route ausblenden').click())

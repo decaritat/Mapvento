@@ -13,6 +13,60 @@ describe('routing and route properties in the app', () => {
     vi.unstubAllGlobals()
   })
 
+  it('cancels undone work, ignores stale results and reuses completed geometry on redo', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const requests: { signal: AbortSignal; finish: (response: Response) => void }[] = []
+    vi.stubGlobal('fetch', vi.fn((_url: string, options: RequestInit) =>
+      new Promise<Response>((finish) => { requests.push({ signal: options.signal!, finish }) })))
+    const mapSpy = vi.spyOn(L, 'map')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const step = async (key: string) => {
+      await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true })) })
+    }
+    const response = (height: number) => new Response(JSON.stringify({
+      features: [{ geometry: { coordinates: [[8, 49, 100], [8.3, 49.3, height], [9, 50, 100]] } }],
+    }))
+    try {
+      await act(async () => root.render(<App />))
+      const map: L.Map = mapSpy.mock.results[0].value
+      for (const lat of [49, 50]) {
+        await act(async () => { map.fire('click', { latlng: L.latLng(lat, lat - 41), originalEvent: new MouseEvent('click') }) })
+      }
+      expect(requests).toHaveLength(1)
+      await step('z')
+      expect(requests[0].signal.aborted).toBe(true)
+      expect(container.querySelectorAll('.route-node')).toHaveLength(1)
+      await step('y')
+      expect(requests).toHaveLength(2)
+      await act(async () => requests[0].finish(response(900)))
+      expect(container.querySelector('.inspector-routing-loading')).not.toBeNull()
+      const markers: L.Marker[] = []
+      map.eachLayer((layer) => { if (layer instanceof L.Marker && layer.options.draggable) markers.push(layer) })
+      const end = markers.at(-1)!
+      await act(async () => { end.fire('dragstart').setLatLng([51, 10]) })
+      await act(async () => requests[1].finish(response(400)))
+      expect(map.hasLayer(end)).toBe(true)
+      const stats = container.querySelector('.route-card-stats')?.textContent
+      expect(stats).toContain('300 m')
+      await act(async () => { end.fire('dragend') })
+      expect(requests).toHaveLength(3)
+      await step('z')
+      expect(requests[2].signal.aborted).toBe(true)
+      expect(container.querySelector('.route-card-stats')?.textContent).toBe(stats)
+      await step('z')
+      expect(container.querySelectorAll('.route-node')).toHaveLength(1)
+      await step('y')
+      expect(container.querySelector('.route-card-stats')?.textContent).toBe(stats)
+      expect(container.querySelector('.inspector-routing-loading')).toBeNull()
+      expect(requests).toHaveLength(3)
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
   it.each(['before', 'after'])(
     'preserves a routing result when properties are saved %s the response',
     async (saveTiming) => {

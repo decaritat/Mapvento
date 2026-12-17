@@ -36,6 +36,42 @@ describe('new project', () => {
     vi.unstubAllGlobals()
   })
 
+  it('keeps history through saving, compares against the saved state and clears redo on project replacement', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const write = vi.fn()
+    vi.stubGlobal('showSaveFilePicker', vi.fn().mockResolvedValue({
+      createWritable: async () => ({ write, close: async () => {} }),
+    }))
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const undo = () => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts="Control+Z"]')!
+    const redo = () => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts^="Control+Y"]')!
+    const dirty = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+    try {
+      await act(async () => root.render(<App />))
+      await changeName(container, 'Gespeichert')
+      await action(container, 'Projekt speichern')
+      expect(dirty()).toBe(false)
+      await act(async () => undo().click())
+      expect(dirty()).toBe(true)
+      expect(container.querySelector('.project-name-display')?.textContent).toBe(initialProject.name)
+      await act(async () => redo().click())
+      expect(dirty()).toBe(false)
+      await changeName(container, 'Bearbeitet')
+      await act(async () => undo().click())
+      expect(redo().disabled).toBe(false)
+      expect(dirty()).toBe(false)
+      await action(container, 'Neues Projekt')
+      expect(undo().disabled).toBe(true)
+      expect(redo().disabled).toBe(true)
+      expect(write).toHaveBeenCalledOnce()
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
   it('starts with the standard empty project instead of restoring the last project', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const savedProject = {
