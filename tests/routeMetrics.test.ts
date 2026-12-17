@@ -20,6 +20,7 @@ import {
   selectedRoutePointDetails,
 } from '../src/domain/routeMetrics'
 import { DEFAULT_SETTINGS } from '../src/domain/settings'
+import { analyzeSection } from '../src/domain/routeSection'
 
 function createRoute(type: Route['type'] = 'hiking'): Route {
   return {
@@ -37,6 +38,55 @@ function createRoute(type: Route['type'] = 'hiking'): Route {
     elevations: [100, 150, 120],
   }
 }
+
+describe('route section analysis', () => {
+  it('clips the displayed path and interpolates heights, elapsed time and both endpoints', () => {
+    const route = createRoute()
+    route.timestamps = ['2026-01-01T10:00Z', null, '2026-01-01T11:00Z']
+    const full = routeMetrics(route)
+    const section = analyzeSection(route, full, { start: full.length / 4, end: full.length * 0.75 })
+    expect(section.coordinates).toHaveLength(3)
+    expect(section.coordinates[0][0]).toBeCloseTo(0.005)
+    expect(section.coordinates[2][0]).toBeCloseTo(0.015)
+    expect(section.metrics.length).toBeCloseTo(full.length / 2)
+    expect(section.metrics).toMatchObject({
+      high: 150, low: 125, ascent: 25, descent: 15, durationMinutes: 30, durationSource: 'timestamps',
+    })
+    expect(section.pointAt(0)).toMatchObject({ distance: 0, elapsedMinutes: 0, elevation: 125 })
+    expect(section.pointAt(1)).toMatchObject({ elapsedMinutes: 15, profileFraction: 0.5 })
+    expect(section.pointAt(2)).toMatchObject({ elapsedMinutes: 30, elevation: 135 })
+    expect(route.elevations).toEqual([100, 150, 120])
+  })
+
+  it('uses one estimate for unbracketed or reversed times, even between two geometry points', () => {
+    const route = createRoute('cycling')
+    const full = routeMetrics(route)
+    const start = full.length / 8
+    const end = full.length / 4
+    for (const first of [null, '2026-01-01T11:00Z']) {
+      route.timestamps = [first, '2026-01-01T10:00Z', '2026-01-01T12:00Z']
+      const section = analyzeSection(route, full, { start, end })
+      expect(section.metrics).toMatchObject({
+        durationSource: 'estimated', durationMinutes: 2, elevations: [112.5, 125], ascent: 12.5, descent: 0,
+      })
+      expect(section.coordinates).toHaveLength(2)
+    }
+  })
+
+  it('excludes boundary pauses, includes interior pauses and preserves the complete route', () => {
+    const route = createRoute()
+    route.geometry = [[0, 0], [0.01, 0], [0.01, 0], [0.02, 0]]
+    route.elevations = [100, 150, 150, 120]
+    route.timestamps = ['10:00', '10:10', '10:25', '10:35'].map((time) => `2026-01-01T${time}Z`)
+    const full = routeMetrics(route)
+    const stop = full.distances[1]
+    const section = (start: number, end: number) => analyzeSection(route, full, { start, end }).metrics
+    expect(section(0, stop).durationMinutes).toBe(10)
+    expect(section(stop, full.length).durationMinutes).toBe(10)
+    expect(section(stop * 0.5, stop * 1.5).durationMinutes).toBe(25)
+    expect(section(0, full.length)).toEqual(full)
+  })
+})
 
 describe('route geometry and metrics', () => {
   it('finds the route segment nearest to a new point', () => {

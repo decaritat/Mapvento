@@ -2148,6 +2148,158 @@ describe('application interactions', () => {
     container.remove()
   })
 
+  it('analyzes a read-only section live, refines it in detail and restores the map on collapse', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const mapSpy = vi.spyOn(L, 'map')
+    const route = {
+      ...initialProject.routes[0], editable: false, color: '#ff8800',
+      nodes: [{ id: 'one', coordinate: [13, 52] }, { id: 'two', coordinate: [13, 52.1] }],
+      geometry: [[13, 52], [13, 52.1]], elevations: [100, 300], routingState: 'ready',
+      timestamps: ['2026-01-01T10:00:00Z', '2026-01-01T11:00:00Z'],
+    }
+    localStorage.setItem('mapvento-project', JSON.stringify({ ...initialProject, routes: [route] }))
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<App />))
+      await importStoredProject(container)
+      await act(async () => button(container, 'Höhenprofil ausklappen').click())
+      const map: L.Map = mapSpy.mock.results[0].value
+      const chart = container.querySelector<SVGElement>('.elevation-chart')!
+      vi.spyOn(chart, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 560, 190))
+      const mouse = async (type: string, clientX: number, target: Element = chart) =>
+        act(async () => { target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX })) })
+      const key = async (target: Element, key: string, shiftKey = false) =>
+        act(async () => { target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key, shiftKey })) })
+      const click = async (text: string) => act(async () => {
+        Array.from(container.querySelectorAll<HTMLButtonElement>('.profile-actions button'))
+          .find((item) => item.textContent === text)!.click()
+      })
+      const metric = (index: number) => container.querySelectorAll('.metric strong')[index].textContent
+      const grip = () => container.querySelector<HTMLElement>('.profile-grip.start')!
+      const lines = () => {
+        const layers: L.Polyline[] = []
+        map.eachLayer((layer) => { if (layer instanceof L.Polyline) layers.push(layer) })
+        return layers
+      }
+      const center = map.getCenter()
+      await mouse('pointerdown', 423)
+      await mouse('pointermove', 169)
+      expect(metric(0)).toBe('5,56 km')
+      expect(container.querySelector('.inspector-title-row')?.textContent).toContain('2,78–8,34 km')
+      expect(metric(1)).toBe('30 min')
+      expect(metric(2)).toBe('100 m')
+      expect(metric(4)).toBe('250 m')
+      expect(metric(5)).toBe('150 m')
+      expect(lines().some((line) => line.options.color === '#808080')).toBe(true)
+      const overlay = lines().find((line) => line.options.className === 'route-section')!
+      expect(overlay.options).toMatchObject({ color: route.color, interactive: false })
+      expect(overlay.getBounds().getSouth()).toBeCloseTo(52.025)
+      expect(overlay.getBounds().getNorth()).toBeCloseTo(52.075)
+      expect(container.querySelectorAll('.route-section-endpoint')).toHaveLength(2)
+      expect(map.getCenter().equals(center)).toBe(true)
+      await mouse('pointerup', 169)
+      await mouse('click', 169)
+      expect(container.querySelector('.profile-selection')).toBeNull()
+      await click('Detailansicht')
+      expect(container.querySelector('.profile-overview .profile-grip')).not.toBeNull()
+      await key(chart, 'Home')
+      expect(chart.getAttribute('aria-valuetext')).toContain('0 min ab Teilstreckenstart')
+      await key(chart, 'End')
+      expect(chart.getAttribute('aria-valuetext')).toContain('30 min ab Teilstreckenstart')
+      await key(chart, 'Escape')
+      const axis = () => container.querySelector('.elevation-axis-label-x.align-end')!.textContent
+      const initialAxis = axis()
+      await mouse('pointerdown', 42)
+      await mouse('pointermove', 296)
+      expect(metric(1)).toBe('15 min')
+      expect(axis()).toBe(initialAxis)
+      await key(chart, 'Escape')
+      expect(metric(1)).toBe('30 min')
+      await mouse('pointerdown', 42)
+      await mouse('pointerup', 296)
+      expect(axis()).not.toBe(initialAxis)
+      expect(metric(1)).toBe('15 min')
+      const before = Number(grip().getAttribute('aria-valuenow'))
+      await key(grip(), 'ArrowRight')
+      await key(grip(), 'ArrowRight', true)
+      expect(Number(grip().getAttribute('aria-valuenow'))).toBeCloseTo(before + 0.11)
+      vi.spyOn(grip().parentElement!, 'getBoundingClientRect').mockReturnValue(new DOMRect(42, 0, 508, 48))
+      await mouse('pointerdown', 174, grip())
+      await mouse('pointermove', -100, grip())
+      await mouse('pointerup', -100, grip())
+      expect(grip().getAttribute('aria-valuenow')).toBe('0')
+      await click('Gesamtprofil')
+      expect(metric(1)).toBe('30 min')
+      await key(grip(), 'End')
+      expect(metric(0)).toBe('< 0,01 km')
+      await key(grip(), 'Escape')
+      expect(grip()).toBeNull()
+      await key(chart, 'Home')
+      await click('Start setzen')
+      expect(metric(1)).toBe('1 h 0 min')
+      await key(chart, 'End')
+      await click('Ende setzen')
+      await act(async () => button(container, 'Höhenprofil schließen').click())
+      expect(lines().some((line) => line.options.className === 'route-section')).toBe(false)
+      expect(lines().some((line) => line.options.color === route.color)).toBe(true)
+      expect(container.querySelector('.route-section-endpoint')).toBeNull()
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
+  it('keeps the section through visibility changes but not a route switch', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const route = {
+      ...initialProject.routes[0], name: 'Anstieg', editable: false, color: '#ff8800',
+      nodes: [{ id: 'start', coordinate: [13, 52] }, { id: 'end', coordinate: [13, 52.1] }],
+      geometry: [[13, 52], [13, 52.05], [13, 52.1]], routingState: 'ready',
+    }
+    const other = { ...route, id: 'other', name: 'Rückweg', color: '#00aaff' }
+    localStorage.setItem('mapvento-project', JSON.stringify({ ...initialProject, routes: [route, other] }))
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<App />))
+      await importStoredProject(container)
+      await act(async () => button(container, 'Höhenprofil ausklappen').click())
+      const chart = container.querySelector<SVGElement>('.elevation-chart')!
+      await act(async () => { chart.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Home' })) })
+      await act(async () => { chart.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' })) })
+      await act(async () => container.querySelector<HTMLButtonElement>('.profile-actions button')!.click())
+      expect(document.activeElement).toBe(chart)
+      expect(container.querySelector('.profile-message')?.textContent).toContain('synthetische Ersatzwerte')
+      await act(async () => button(container, 'Anstieg: Route grau darstellen').click())
+      expect(container.querySelector('.route-section')?.getAttribute('stroke')).toBe(route.color)
+      await act(async () => button(container, 'Anstieg: Route ausblenden').click())
+      expect(container.querySelector('.route-section')?.getAttribute('stroke')).toBe(route.color)
+      expect(container.querySelectorAll('.route-section-endpoint')).toHaveLength(2)
+      expect(container.querySelector('path[stroke="#808080"]')).toBeNull()
+      expect(container.querySelector(`path[stroke="${other.color}"]`)).not.toBeNull()
+      expect(container.querySelector('.profile-grip')).not.toBeNull()
+      await act(async () => { chart.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' })) })
+      expect(container.querySelector(`path[stroke="${route.color}"]`)).toBeNull()
+      expect(container.querySelector('.route-section-endpoint')).toBeNull()
+      await act(async () => { chart.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' })) })
+      await act(async () => container.querySelector<HTMLButtonElement>('.profile-actions button')!.click())
+      expect(container.querySelector('.route-section')?.getAttribute('stroke')).toBe(route.color)
+      await act(async () => button(container, 'Anstieg: Route vollständig einblenden').click())
+      expect(container.querySelector('.route-section')).not.toBeNull()
+      const cards = container.querySelectorAll<HTMLButtonElement>('.route-card-main')
+      await act(async () => cards[1].click())
+      await act(async () => cards[0].click())
+      expect(container.querySelector('.profile-grip')).toBeNull()
+      expect(container.querySelector('.route-section')).toBeNull()
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
   it('updates and clears the expanded elevation profile at chart edges', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const mapSpy = vi.spyOn(L, 'map')

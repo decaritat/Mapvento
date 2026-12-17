@@ -90,8 +90,9 @@ project so successful segments can also be retained after reopening it.
 On the working map, each route can be shown normally, muted in grey, or hidden.
 Normally visible routes use their configured color whether active or inactive;
 inactive lines retain their lighter weight and opacity.
-Muted route nodes and distance markers are drawn at half opacity; hidden routes
-and their markers do not appear or accept map editing. Independent project POIs
+Muted route nodes and distance markers are drawn at half opacity. Hidden routes
+cannot be edited on the map; only the temporary analysis overlay can appear
+for a hidden route. Independent project POIs
 are unaffected. Inactive routes do not intercept pointer or keyboard
 interactions. Sidebar selection and fitting the map to a route are independent.
 Image export renders its own route layers regardless of working-map visibility.
@@ -118,10 +119,22 @@ the entire route;
 there is currently no DEM-backed elevation service. Route metrics and profile
 data are calculated from the displayed geometry and elevations.
 
+The expanded elevation profile keeps one transient distance interval on the
+active route, outside the project. Its endpoints are interpolated along the
+displayed geometry and elevation series. The clipped series uses the same
+gain smoothing and duration estimate as the whole route. Ordered GPX times
+bracketing the interval take precedence; a stop on a boundary uses departure
+at the start and arrival at the end. Selecting the entire route preserves
+its original metrics. The detail plot uses section-relative distances and
+times. Leaflet draws a non-interactive section in the route color with two
+endpoint markers, even if the active route is hidden. The rest of the route
+stays hidden or appears muted without changing stored visibility or the map view.
+
 Implementation: [`routing.ts`](../src/domain/routing.ts),
 [`useRouteRouting.ts`](../src/features/route-routing/useRouteRouting.ts),
-[`elevation.ts`](../src/domain/elevation.ts), and
-[`routeMetrics.ts`](../src/domain/routeMetrics.ts).
+[`elevation.ts`](../src/domain/elevation.ts),
+[`routeMetrics.ts`](../src/domain/routeMetrics.ts), and
+[`routeSection.ts`](../src/domain/routeSection.ts).
 
 ## Projects and GPX files
 

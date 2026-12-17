@@ -49,7 +49,7 @@ export function isValidDistanceMarkerStepKm(value: unknown): value is number {
   )
 }
 
-function coordinateAtDistance(
+export function coordinateAtDistance(
   coordinates: Coordinate[],
   distances: number[],
   targetDistance: number,
@@ -111,7 +111,6 @@ export function profileDetailsAtIndex(
   const distances = getCumulativeDistances(geometry)
   const distance = distances[closestIndex] ?? 0
   const ascent = cumulativeElevationGain(elevations, distances).ascent[closestIndex] ?? 0
-  const speed = route.type === 'hiking' ? 4.5 : 15
   const totalDistance = distances.at(-1) ?? 0
   return {
     routeId: route.id,
@@ -121,7 +120,7 @@ export function profileDetailsAtIndex(
     elevation: elevations[closestIndex] ?? fallback.elevationAt(coordinate),
     elapsedMinutes:
       recordedElapsedMinutesAtIndex(route, closestIndex) ??
-      Math.max(0, Math.round((distance / speed) * 60 + ascent / 10)),
+      estimatedMinutes(route.type, distance, ascent),
     coordinate,
   }
 }
@@ -197,20 +196,31 @@ export function routeMetrics(route: Route, fallback: ElevationProvider = default
   const coordinates = getDisplayedRouteCoordinates(route)
   const elevations = getDisplayedRouteElevations(route, fallback)
   const distances = getCumulativeDistances(coordinates)
+  return profileMetrics(route.type, elevations, distances, recordedDurationMinutes(route))
+}
+
+export function estimatedMinutes(type: Route['type'], distance: number, ascent: number) {
+  const speed = type === 'hiking' ? 4.5 : 15
+  return Math.max(0, Math.round((distance / speed) * 60 + ascent / 10))
+}
+
+export function profileMetrics(
+  type: Route['type'],
+  elevations: number[],
+  distances: number[],
+  recordedDuration: number | null,
+  gain = cumulativeElevationGain(elevations, distances),
+) {
   const length = distances.at(-1) ?? 0
-  const gain = cumulativeElevationGain(elevations, distances)
   const ascent = gain.ascent.at(-1) ?? 0
   const descent = gain.descent.at(-1) ?? 0
-  const speed = route.type === 'hiking' ? 4.5 : 15
-  const recordedDuration = recordedDurationMinutes(route)
-  const durationMinutes =
-    recordedDuration ?? Math.max(1, Math.round((length / speed) * 60 + ascent / 10))
+  const durationMinutes = recordedDuration ?? Math.max(1, estimatedMinutes(type, length, ascent))
   return {
     length,
     ascent,
     descent,
     durationMinutes,
-    hasRoute: coordinates.length >= 2 && length > 0,
+    hasRoute: distances.length >= 2 && length > 0,
     durationSource: recordedDuration === null ? 'estimated' as const : 'timestamps' as const,
     high: elevations.length ? Math.max(...elevations) : 0,
     low: elevations.length ? Math.min(...elevations) : 0,

@@ -25,6 +25,7 @@ type Props = {
   routePropertiesOpen: boolean
   projectGeneration: number
   mapHoveredPoint: ProfilePointDetails | null
+  sectionCoordinates?: Coordinate[]
   selectedNode: NodeSelection | null
   contextMenu: NodeContextMenu | null
   setSelectedNode: Dispatch<SetStateAction<NodeSelection | null>>
@@ -40,7 +41,7 @@ type Props = {
 
 export function useLeafletMap({
   project, setProject, activeRoute, layerId, start, units, placesDiagnostics, mapLayerRetry, toolMode, routePropertiesOpen, projectGeneration,
-  mapHoveredPoint: hoveredProfilePoint, selectedNode, contextMenu, setSelectedNode,
+  mapHoveredPoint: hoveredProfilePoint, sectionCoordinates, selectedNode, contextMenu, setSelectedNode,
   setContextMenu, setErrorBanner, setNotice, setCacheWarning, setSearchMessage, openPointEditor,
   updateNode, insertNodeAtCoordinate,
 }: Props) {
@@ -104,6 +105,7 @@ export function useLeafletMap({
   useMapRouteLayers({
     map: mapInstance,
     project,
+    sectionCoordinates,
     toolMode,
     routePropertiesOpen,
     clearRouteNodeFocus,
