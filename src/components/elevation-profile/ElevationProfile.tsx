@@ -70,7 +70,8 @@ function elevationProfileY(
 
 
 export function ElevationProfile({ activeRoute, profile, profilePointDetails: point, setHoveredProfilePoint, clearProfileSelection,
-  elevationExpanded, setElevationExpanded, units }: {
+  elevationExpanded, setElevationExpanded, setDragging, units }: {
+  setDragging: (dragging: boolean) => void
   units: Units
   activeRoute: Route | undefined
   profile: RouteProfile
@@ -89,6 +90,11 @@ export function ElevationProfile({ activeRoute, profile, profilePointDetails: po
     setHoveredProfilePoint(null)
   })
   const detail = controls.detailSection
+  useEffect(() => {
+    if (!controls.drag) return
+    setDragging(true)
+    return () => setDragging(false)
+  }, [controls.drag, setDragging])
   const profilePointDetails = controls.drag || (detail && point?.nodeIndex !== undefined) ? null : point
   const activeMetrics = detail?.metrics ?? full
   const summary = section?.metrics ?? full ?? null
@@ -119,6 +125,7 @@ export function ElevationProfile({ activeRoute, profile, profilePointDetails: po
     selection.route.timestamps === activeRoute.timestamps &&
     selection.route.type === activeRoute.type
     ? selection.index : null
+  if (selection && selectedIndex === null) setSelection(null)
 
   useEffect(() => {
     setHoveredProfilePoint(null)

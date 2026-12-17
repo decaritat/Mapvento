@@ -41,6 +41,39 @@ Statistiken der aktiven Route.
    Messen (siehe [Karte und Kartenwerkzeuge](#karte-und-kartenwerkzeuge)).
 7. **Höhenprofil ausklappen:** Zeigt Statistiken und Höhenverlauf der aktiven
    Route.
+8. **Rückgängig und Wiederholen:** Die beiden Pfeile links vom Hauptmenü
+   gelten für das ganze Projekt.
+
+### Änderungen rückgängig machen
+
+Mit **Strg+Z** nimmst du die letzte Änderung zurück. Mit **Strg+Y** oder
+**Strg+Umschalt+Z** wiederholst du sie. Zeige mit der Maus auf einen Pfeil
+oder wähle ihn mit **Tab**, um vorab zu sehen, was sich ändern wird.
+
+![Vorschau für Rückgängig in der Browseransicht](images/mapvento-undo_de.png)
+
+Der Verlauf umfasst Projekt- und Routeneigenschaften, ganze Routen,
+Routenpunkte, die Verbindungsart eines Abschnitts und eigene POIs. Ein
+Ziehvorgang oder das gemeinsame **Übernehmen** mehrerer Felder zählt als
+ein Schritt. Ein GPX-Import lässt sich samt allen importierten POIs in
+einem Schritt zurücknehmen und ohne erneute Dateiauswahl wiederholen.
+
+Die Reihenfolge gilt auch beim Wechsel der Route. Wenn du einen Punkt auf
+Route A verschiebst und dann Route B auswählst, macht **Strg+Z** die
+Verschiebung auf A rückgängig. B bleibt ausgewählt. Kartenlayer, Overlays
+und Routensichtbarkeit bleiben unverändert. Eine markierte Teilstrecke
+entfällt, wenn sich der Streckenverlauf ändert oder du die Route wechselst.
+
+Während du ziehst oder Eigenschaften bearbeitest, ist der Projektverlauf
+gesperrt. In Textfeldern gelten die Kürzel für die Eingabe. Eine neue
+Änderung nach **Rückgängig** ersetzt die zuvor zurückgenommenen Schritte.
+Abbrechen und unveränderte Eingaben lassen sie bestehen.
+
+**Speichern** behält den Verlauf. Rückgängig ändert nur das offene Projekt,
+nicht die gespeicherte Datei. Beim Projektwechsel oder Schließen endet der
+Verlauf. Er umfasst höchstens 100 Schritte und etwa 32 MiB. Die ältesten
+Schritte entfallen zuerst. Ist ein einzelner Vorgang zu groß, kannst du
+abbrechen oder ohne Rückgängig fortfahren und den bisherigen Verlauf löschen.
 
 ## Erste Route planen
 
@@ -227,9 +260,15 @@ Apotheken und Erste Hilfe. GPX-Wegpunkte sind schreibgeschützt.
 
 ![Dialog POI anlegen](images/mapvento-poi_de.png)
 
-Eigenen POI anlegen: (1) **Punkt / POI setzen** aktivieren, (2) auf die Karte
-klicken, dann im Editor (3) Symbol wählen, (4) Titel und (5) Beschreibung
-eingeben und (6) **Übernehmen**.
+Aktiviere **Punkt / POI setzen** und klicke auf die Karte. Wähle ein Symbol,
+gib Titel und Beschreibung ein und bestätige mit **Übernehmen**.
+
+**POI bearbeiten:** Öffne den POI per Klick oder mit **Tab** und **Eingabe**.
+Im Dialog kannst du Symbol, Titel und Beschreibung ändern.
+
+**POI verschieben:** Halte die linke Maustaste auf dem POI gedrückt, ziehe
+ihn auf der Karte an die neue Stelle und lasse los. **Esc** bricht das Ziehen
+ab. Beim Messen und im Modus **Karte verschieben** ist das Ziehen gesperrt.
 
 Wenn ein POI-Symbol oder sein Name bei der aktuellen Zoomstufe eine sichtbare
 Route oder einen anderen POI überdeckt, richtet Mapvento Symbol und Namen

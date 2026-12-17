@@ -23,6 +23,20 @@ export function routeSegments(route: Route): RouteSegment[] {
   })
 }
 
+export function withRoutingInputs(route: Route, nodes: RouteNode[], type = route.type): Route {
+  const next: Route = {
+    ...route, nodes, type,
+    geometry: undefined, elevations: undefined, timestamps: undefined,
+    routingState: 'idle', routingError: undefined, routingFailures: undefined,
+  }
+  if (route.routingSegments) {
+    const keys = new Set(routeSegments(next).map((segment) => segment.key))
+    next.routingSegments = route.routingSegments.filter((segment) => keys.has(segment.key))
+    if (!next.routingSegments.length) next.routingSegments = undefined
+  }
+  return next
+}
+
 export function straightSegment(from: Coordinate, to: Coordinate): Coordinate[] {
   const maximumLatitude = 85.0511287798066
   const project = (latitude: number) => {

@@ -249,7 +249,8 @@ export function normalizeProject(value: unknown, onLayerFallback?: (message: str
   const activeRouteId = string(data.activeRouteId, 'activeRouteId')
   if (
     (routes.length === 0 && activeRouteId !== '') ||
-    (routes.length > 0 && !routes.some((item) => item.id === activeRouteId))
+    (routes.length > 0 && !routes.some((item) => item.id === activeRouteId) &&
+      !(activeRouteId === '' && routes.every((item) => item.visibility === 'hidden')))
   ) {
     invalid('activeRouteId', 'verweist nicht auf eine vorhandene Route.')
   }

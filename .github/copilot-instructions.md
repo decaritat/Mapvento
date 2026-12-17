@@ -66,6 +66,10 @@ Mapvento is a locally installable, cross-platform open-source application for cr
   `docs/architecture.md` under "Application logging" for platform behavior.
 - Version project files and normalize them backward-compatibly when the data model changes.
 - Interactive map and profile features must work with the mouse, keyboard, and relevant edge positions.
+- For every new feature, assess how it integrates with project Undo/Redo
+  (see "Project history" in `docs/architecture.md`). Record each completed
+  user edit as one step. Verify undo, redo and dependent state cleanup;
+  for actions outside history, verify that they preserve valid redo steps.
 - Validate Tauri and web development separately: `npm run build`, `npm run lint`; build Tauri only when the Rust toolchain is available.
 - Do not change unrelated files or provider attributions without a technical justification.
 - Update documentation when the architecture, providers, data format, or user interaction changes.

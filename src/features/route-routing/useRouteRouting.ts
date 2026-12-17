@@ -36,6 +36,7 @@ export function useRouteRouting(
   setProject: Dispatch<SetStateAction<ProjectFile>>,
   callbacks: RoutingCallbacks,
   projectGeneration = 0,
+  restoration?: { routeId: string },
 ) {
   const jobs = useRef(new Map<string, Map<string, SegmentJob>>())
   const completed = useRef(new Map<string, CompletedRoute>())
@@ -50,6 +51,15 @@ export function useRouteRouting(
     completed.current.clear()
     finishers.current.clear()
   }, [projectGeneration])
+
+  useLayoutEffect(() => {
+    if (!restoration) return
+    const { routeId } = restoration
+    jobs.current.get(routeId)?.forEach((job) => job.controller.abort())
+    jobs.current.delete(routeId)
+    completed.current.delete(routeId)
+    finishers.current.delete(routeId)
+  }, [restoration])
 
   useEffect(() => {
     callbacksRef.current = callbacks
@@ -198,7 +208,7 @@ export function useRouteRouting(
         finish()
       }
     }
-  }, [project.routes, projectGeneration, setProject])
+  }, [project.routes, projectGeneration, restoration, setProject])
 
   useEffect(() => {
     for (const route of project.routes) {

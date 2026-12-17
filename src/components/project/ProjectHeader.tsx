@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useRef, useState, type RefObject } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
-export function ProjectHeader({ projectInput, newProject, openProject, saveProject, saveProjectAs, importProject, openCache, openAbout, openSettings, exitApp, desktop }: {
+export function ProjectHeader({ children, projectInput, newProject, openProject, saveProject, saveProjectAs, importProject, openCache, openAbout, openSettings, exitApp, desktop }: {
+  children?: ReactNode
   projectInput: RefObject<HTMLInputElement | null>
   newProject: () => void
   openProject: () => void
@@ -56,6 +57,7 @@ export function ProjectHeader({ projectInput, newProject, openProject, saveProje
           <span lang="en">Open route planner</span>
         </div>
       </div>
+      {children}
       <div className="topbar-actions" ref={rootRef}>
         <button ref={buttonRef} type="button" className="header-menu-toggle icon-button"
           aria-label="Hauptmenü" aria-haspopup="menu" aria-expanded={open}

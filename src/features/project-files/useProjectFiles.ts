@@ -6,6 +6,7 @@ import type { ProjectFile, Route } from '../../domain/routeModel'
 import type { ExitChoice } from '../../components/exit/ExitDialog'
 import { openDesktopGpxFile, openProjectFile, readTextFile, saveProjectFile, saveTextFile, type ProjectFileReference } from './projectFileAdapter'
 import { DialogHistory, type ExportKind } from './dialogHistory'
+import type { EditProject } from '../project-history/useProjectHistory'
 
 function isAclDenied(error: unknown) {
   return String(error).includes('not allowed by ACL')
@@ -13,16 +14,18 @@ function isAclDenied(error: unknown) {
 
 const unavailableFileDialog = 'Dateidialog in dieser Umgebung nicht verfügbar. Bitte Mapvento als Desktop-App oder in einem externen Browser öffnen.'
 
-export function useProjectFiles({ project, activeRoute, setProject, setLayerId, setNotice, reportProblem, onProjectReplaced }: {
+export function useProjectFiles({ project, activeRoute, replaceProject, editProject, setLayerId, setNotice, reportProblem, onProjectReplaced }: {
   project: ProjectFile
   activeRoute: Route | undefined
-  setProject: Dispatch<SetStateAction<ProjectFile>>
+  replaceProject: (project: ProjectFile) => void
+  editProject: EditProject
   setLayerId: Dispatch<SetStateAction<string>>
   setNotice: Dispatch<SetStateAction<string>>
   reportProblem: (message: string) => void
   onProjectReplaced?: () => void
 }) {
-  const savedProject = useRef(JSON.stringify(project))
+  const savedProject = useRef<string | null>(null)
+  savedProject.current ??= JSON.stringify(project)
   const currentProject = useRef(project)
   useLayoutEffect(() => { currentProject.current = project }, [project])
   const projectFile = useRef<ProjectFileReference | null>(null)
@@ -190,7 +193,7 @@ export function useProjectFiles({ project, activeRoute, setProject, setLayerId, 
     projectGeneration.current += 1
     openRequest.current += 1
     savedProject.current = JSON.stringify(next)
-    setProject(next)
+    replaceProject(next)
     onProjectReplaced?.()
     setLayerId(next.mapLayerId)
     setNotice('Neues Projekt geöffnet.')
@@ -209,12 +212,12 @@ export function useProjectFiles({ project, activeRoute, setProject, setLayerId, 
       editable: false,
       description: parsed.route.description.slice(0, 180),
     }
-    setProject((current) => ({
+    if (!editProject(`GPX „${route.name}“ importiert`, (current) => ({
       ...current,
       routes: [...current.routes, route],
       points: [...current.points, ...parsed.waypoints],
       activeRouteId: route.id,
-    }))
+    }))) return false
     const waypointNotice = parsed.waypoints.length
       ? ` ${parsed.waypoints.length} GPX-Wegpunkt${parsed.waypoints.length === 1 ? '' : 'e'} als POI übernommen.`
       : ''
@@ -260,7 +263,7 @@ export function useProjectFiles({ project, activeRoute, setProject, setLayerId, 
       projectFile.current = file
       history.resetUnsaved()
       savedProject.current = JSON.stringify(normalizedProject)
-      setProject(normalizedProject)
+      replaceProject(normalizedProject)
       onProjectReplaced?.()
       setLayerId(mapLayerId)
       if (warning) reportProblem(`Projekt geöffnet. ${warning} Bitte die Kartenauswahl prüfen.`)

@@ -11,10 +11,12 @@ import { useMapProfileMarker } from './useMapProfileMarker'
 import { useMapEditingInteractions } from './useMapEditingInteractions'
 import { useMapMeasurement } from './useMapMeasurement'
 import { useOsmPlaces } from '../../features/osm-places/useOsmPlaces'
+import type { EditProject } from '../../features/project-history/useProjectHistory'
 
 type Props = {
   project: ProjectFile
-  setProject: Dispatch<SetStateAction<ProjectFile>>
+  editProject: EditProject
+  setDragging: (dragging: boolean) => void
   activeRoute: Route | undefined
   layerId: string
   start: StartSettings
@@ -35,12 +37,12 @@ type Props = {
   setCacheWarning: Dispatch<SetStateAction<string>>
   setSearchMessage: Dispatch<SetStateAction<string>>
   openPointEditor: (point: MapPoint, isNew: boolean, clientX: number, clientY: number) => void
-  updateNode: (routeId: string, nodeId: string, coordinate: Coordinate) => void
+  updateNode: (routeId: string, nodeId: string, coordinate: Coordinate) => boolean
   insertNodeAtCoordinate: (routeId: string, coordinate: Coordinate, neighbors: [string, string]) => void
 }
 
 export function useLeafletMap({
-  project, setProject, activeRoute, layerId, start, units, placesDiagnostics, mapLayerRetry, toolMode, routePropertiesOpen, projectGeneration,
+  project, editProject, setDragging, activeRoute, layerId, start, units, placesDiagnostics, mapLayerRetry, toolMode, routePropertiesOpen, projectGeneration,
   mapHoveredPoint: hoveredProfilePoint, sectionCoordinates, selectedNode, contextMenu, setSelectedNode,
   setContextMenu, setErrorBanner, setNotice, setCacheWarning, setSearchMessage, openPointEditor,
   updateNode, insertNodeAtCoordinate,
@@ -74,7 +76,7 @@ export function useLeafletMap({
     routePropertiesOpen,
     contextMenu,
     selectedNode,
-    setProject,
+    editProject,
     setSelectedNode,
     setContextMenu,
     setNotice,
@@ -87,6 +89,9 @@ export function useLeafletMap({
   useMapPointLayers({
     map: mapInstance,
     project,
+    editProject,
+    setDragging,
+    suppressClickTimerRef,
     routePropertiesOpen,
     toolMode,
     selectedNode,
@@ -105,6 +110,7 @@ export function useLeafletMap({
   useMapRouteLayers({
     map: mapInstance,
     project,
+    setDragging,
     sectionCoordinates,
     toolMode,
     routePropertiesOpen,
