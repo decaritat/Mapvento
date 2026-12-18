@@ -14,9 +14,9 @@ import {
 } from './routeModel'
 import { distanceInUnit, durationInUnit, elevationInUnit, type Units } from './settings'
 import { formatNumber } from './numberFormat'
+import { DISTANCE_MARKER_MIN_STEP_KM, isValidDistanceMarkerStepKm } from './distanceMarkerStep'
 
-export const DISTANCE_MARKER_MIN_STEP_KM = 0.1
-export const DISTANCE_MARKER_MAX_STEP_KM = 1000
+export { DISTANCE_MARKER_MIN_STEP_KM, DISTANCE_MARKER_MAX_STEP_KM, isValidDistanceMarkerStepKm } from './distanceMarkerStep'
 
 export type DistanceMarker = {
   distance: number
@@ -38,15 +38,6 @@ export function getAutomaticDistanceMarkerStepKm(zoom: number, latitude: number)
   const metersPerPixel =
     (156543.03392 * Math.cos((safeLatitude * Math.PI) / 180)) / 2 ** safeZoom
   return roundedDistanceStep((metersPerPixel * 120) / 1000)
-}
-
-export function isValidDistanceMarkerStepKm(value: unknown): value is number {
-  return (
-    typeof value === 'number' &&
-    Number.isFinite(value) &&
-    value >= DISTANCE_MARKER_MIN_STEP_KM &&
-    value <= DISTANCE_MARKER_MAX_STEP_KM
-  )
 }
 
 export function coordinateAtDistance(
