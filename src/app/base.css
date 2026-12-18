@@ -65,7 +65,6 @@
 .brand,
 .topbar-actions,
 .brand > div,
-.sidebar-heading,
 .inspector-title-row,
 .elevation-header {
   display: flex;
@@ -309,13 +308,11 @@ textarea:focus {
 }
 
 .sidebar-heading {
-  justify-content: space-between;
-  align-items: flex-start;
   flex: 0 0 auto;
   max-height: 40%;
   overflow: auto;
   margin: 0 0 18px 7px;
-  padding: 8px 0 8px 8px;
+  padding: 8px 4px 8px 8px;
   border: 1px solid transparent;
   border-radius: 9px;
   transition: 140ms ease;
@@ -337,7 +334,8 @@ textarea:focus {
 }
 
 .project-name {
-  width: min(190px, 100%);
+  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
   padding: 2px 0;
   border: 0;
@@ -350,7 +348,7 @@ textarea:focus {
 }
 
 .project-name-display {
-  flex: 0 1 190px;
+  flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
   padding: 2px 0;
@@ -366,27 +364,21 @@ textarea:focus {
   gap: 5px;
 }
 
-.sidebar-heading > div {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.sidebar-heading-actions {
+.sidebar-heading-bar {
   display: flex;
-  flex: 0 0 auto;
   align-items: center;
-  justify-content: flex-end;
-  gap: 5px;
+  justify-content: space-between;
+  margin-bottom: 5px;
 }
 
-.sidebar-heading-actions .sidebar-collapse-toggle,
-.route-list-heading .route-list-add {
+.icon-button.panel-toggle,
+.icon-button.route-list-add {
   width: 32px;
   height: 32px;
   padding: 0;
 }
 
-.sidebar-collapse-toggle svg,
+.panel-toggle svg,
 .route-list-add svg {
   width: 16px;
   height: 16px;
@@ -395,6 +387,10 @@ textarea:focus {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.6;
+}
+
+.panel-toggle svg {
+  stroke-width: 1.4;
 }
 
 .sidebar-collapse-toggle:disabled {
@@ -407,18 +403,10 @@ textarea:focus {
 }
 
 .workspace.sidebar-collapsed .sidebar-heading {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
   max-height: none;
   overflow: visible;
   margin: 0 0 14px;
   padding: 5px 3px;
-}
-
-.workspace.sidebar-collapsed .sidebar-heading > div {
-  width: 100%;
-  flex: 0 0 auto;
 }
 
 .workspace.sidebar-collapsed .sidebar-heading .eyebrow,
@@ -444,9 +432,8 @@ textarea:focus {
   display: none;
 }
 
-.workspace.sidebar-collapsed .sidebar-heading-actions {
+.workspace.sidebar-collapsed .sidebar-heading-bar {
   justify-content: center;
-  gap: 4px;
 }
 
 .project-name[readonly] {
@@ -497,8 +484,7 @@ textarea:focus {
 .project-description {
   display: block;
   width: 100%;
-  min-height: 3.2em;
-  max-height: 8em;
+  min-height: calc(2lh + 9px);
   margin-top: 5px;
   padding: 4px 0;
   border: 0;
@@ -509,7 +495,8 @@ textarea:focus {
   font: inherit;
   font-size: 0.8125rem;
   line-height: 1.35;
-  overflow: auto;
+  field-sizing: content;
+  overflow: hidden;
   resize: none;
 }
 

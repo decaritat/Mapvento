@@ -15,6 +15,15 @@ once released versions are maintained.
 - Move editable POIs by dragging them on the map.
 - Analyze a route section in the elevation profile with live statistics and a zoomable detail view. The map highlights the section even when the route is hidden.
 
+### Changed
+
+- Match the sidebar and elevation profile toggles to the add-route button with fine panel icons and transparent backgrounds.
+- Move the sidebar toggle above the project details so the name and description can use the full width.
+
+### Fixed
+
+- Let project descriptions grow without an inner scrollbar and move the dark route-list scrollbar into the sidebar margin.
+
 ## [0.4.0] - 2026-12-13
 
 ### Security

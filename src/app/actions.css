@@ -85,23 +85,20 @@
 
 .icon-button:hover:not(:disabled),
 .project-name-edit:hover:not(:disabled),
-.route-menu-trigger:hover:not(:disabled),
-.inspector-close:hover:not(:disabled) {
+.route-menu-trigger:hover:not(:disabled) {
   color: var(--action-text);
   background: var(--action-hover);
 }
 
 .icon-button:active:not(:disabled),
 .project-name-edit:active:not(:disabled),
-.route-menu-trigger:active:not(:disabled),
-.inspector-close:active:not(:disabled) {
+.route-menu-trigger:active:not(:disabled) {
   background: var(--action-active);
 }
 
 .icon-button:disabled,
 .project-name-edit:disabled,
-.route-menu-trigger:disabled,
-.inspector-close:disabled {
+.route-menu-trigger:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }

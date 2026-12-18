@@ -9,8 +9,11 @@
 
 :where([role='dialog'], [role='menu']) {
   color: var(--text);
-  color-scheme: dark;
   font-family: var(--ui-font);
+}
+
+:where([role='dialog'], [role='menu'], .sidebar-heading, .route-list) {
+  color-scheme: dark;
   scrollbar-color: var(--faint) var(--panel-raised);
 }
 
@@ -19,18 +22,18 @@
   accent-color: var(--green);
 }
 
-:where([role='dialog'], [role='menu'])::-webkit-scrollbar,
+:where([role='dialog'], [role='menu'], .sidebar-heading, .route-list)::-webkit-scrollbar,
 :where([role='dialog'], [role='menu']) ::-webkit-scrollbar {
   width: 12px;
   height: 12px;
 }
 
-:where([role='dialog'], [role='menu'])::-webkit-scrollbar-track,
+:where([role='dialog'], [role='menu'], .sidebar-heading, .route-list)::-webkit-scrollbar-track,
 :where([role='dialog'], [role='menu']) ::-webkit-scrollbar-track {
   background: var(--panel-raised);
 }
 
-:where([role='dialog'], [role='menu'])::-webkit-scrollbar-thumb,
+:where([role='dialog'], [role='menu'], .sidebar-heading, .route-list)::-webkit-scrollbar-thumb,
 :where([role='dialog'], [role='menu']) ::-webkit-scrollbar-thumb {
   border: 2px solid var(--panel-raised);
   border-radius: 6px;
