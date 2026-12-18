@@ -19,7 +19,8 @@ import { RouteEditor } from '../components/routes/RouteEditor'
 import { RouteCreationDialog } from '../components/routes/RouteCreationDialog'
 import { PointEditor } from '../components/points/PointEditor'
 import { MapToolbar } from '../components/map/MapToolbar'
-import { RouteNodeContextMenu } from '../components/map/RouteNodeContextMenu'
+import { MapContextMenu } from '../components/map/MapContextMenu'
+import { useOnlineMaps } from '../features/online-maps/useOnlineMaps'
 import { ElevationProfile } from '../components/elevation-profile/ElevationProfile'
 import { useRouteProfile } from '../components/elevation-profile/useRouteProfile'
 import { SettingsDialog } from '../components/settings/SettingsDialog'
@@ -61,7 +62,7 @@ import { useProjectFiles } from '../features/project-files/useProjectFiles'
 import { uid } from '../domain/uid'
 import { createPoiDraftFromOsmPlace } from '../features/osm-places/poiDraft'
 import type { Place } from '../features/osm-places/places'
-import type { ErrorBanner, NodeContextMenu, NodeSelection, ToolMode } from './appTypes'
+import type { ErrorBanner, MapMenu, NodeSelection, ToolMode } from './appTypes'
 import { useRouteRouting } from '../features/route-routing/useRouteRouting'
 import { usePlaceSearch } from '../features/geocoding/usePlaceSearch'
 import { useDesktopExit } from '../features/desktop-exit/useDesktopExit'
@@ -162,7 +163,8 @@ function App() {
   const [projectChangeDialogOpen, setProjectChangeDialogOpen] = useState(false)
   const [projectChangeDescription, setProjectChangeDescription] = useState('')
   const projectChangeChoiceRef = useRef<((choice: 'save' | 'discard' | 'cancel') => void) | null>(null)
-  const [contextMenu, setContextMenu] = useState<NodeContextMenu | null>(null)
+  const [contextMenu, setContextMenu] = useState<MapMenu | null>(null)
+  const { openOnlineMap, failure: mapLinkFailure, dismissFailure: dismissMapLinkFailure } = useOnlineMaps()
   const [layerId, setLayerId] = useState(initial.project.mapLayerId)
   const [openRouteMenu, setOpenRouteMenu] = useState<{
     routeId: string
@@ -433,8 +435,8 @@ function App() {
   }
 
   function deleteNode() {
-    if (!contextMenu) return
-    removeNode(contextMenu.routeId, contextMenu.nodeId)
+    if (!contextMenu?.node) return
+    removeNode(contextMenu.node.routeId, contextMenu.node.nodeId)
     setContextMenu(null)
   }
 
@@ -459,8 +461,8 @@ function App() {
   }, [project.routes, toolMode, setNotice, editProject])
 
   function changeSegmentMode(mode: RouteSegmentMode) {
-    if (!contextMenu || contextMenu.routeId !== activeRoute?.id) return
-    const { routeId, nodeId } = contextMenu
+    if (!contextMenu?.node || contextMenu.node.routeId !== activeRoute?.id) return
+    const { routeId, nodeId } = contextMenu.node
     editProject(`Verbindung auf „${activeRoute.name}“ geändert`, (current) => ({
       ...current,
       routes: current.routes.map((route) => {
@@ -477,7 +479,7 @@ function App() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (routePropertiesOpen || event.key !== 'Delete' || !selectedNode) return
+      if (routePropertiesOpen || contextMenu || event.key !== 'Delete' || !selectedNode) return
       const target = event.target
       if (
         target instanceof HTMLInputElement ||
@@ -491,7 +493,7 @@ function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [removeNode, routePropertiesOpen, selectedNode])
+  }, [removeNode, routePropertiesOpen, selectedNode, contextMenu])
 
   function createRoute() {
     const route: Route = {
@@ -585,6 +587,7 @@ function App() {
       setSelectedNode(null)
       setHoveredProfilePoint(null)
       setContextMenu(null)
+      dismissMapLinkFailure()
       setErrorBanner(null)
     },
   })
@@ -1044,8 +1047,17 @@ function App() {
                   ? [...(current.mapOverlayIds ?? []).filter((item) => item !== id), id]
                   : (current.mapOverlayIds ?? []).filter((item) => item !== id),
               }))} />
-            {(notice || problems.length > 0 || ((toolMode === 'route' || toolMode === 'straight') && activeRoute?.visibility === 'hidden')) && (
+            {(notice || mapLinkFailure || problems.length > 0 || ((toolMode === 'route' || toolMode === 'straight') && activeRoute?.visibility === 'hidden')) && (
               <div className="map-notice-stack">
+                {mapLinkFailure && (
+                  <div className="map-notice map-problem" role="alert">
+                    <label>
+                      {mapLinkFailure.message} Kopiere den Link in die Adresszeile:
+                      <input className="map-link" readOnly value={mapLinkFailure.url} onFocus={(event) => event.target.select()} />
+                    </label>
+                    <button type="button" onClick={dismissMapLinkFailure} aria-label="Meldung schließen">×</button>
+                  </div>
+                )}
                 {(toolMode === 'route' || toolMode === 'straight') && activeRoute?.visibility === 'hidden' && (
                   <div className="map-notice" role="status">
                     Die aktive Route ist ausgeblendet. Blende sie zur Bearbeitung wieder ein.
@@ -1089,22 +1101,20 @@ function App() {
               />
             )}
             {contextMenu && (
-              <RouteNodeContextMenu
+              <MapContextMenu
                 menu={contextMenu}
-                route={project.routes.find((route) => route.id === contextMenu.routeId)}
+                route={contextMenu.node ? activeRoute : undefined}
                 toolMode={toolMode}
                 onModeChange={changeSegmentMode}
                 onRetry={() => {
-                  retryRouteRouting(contextMenu.routeId, contextMenu.nodeId)
+                  if (!contextMenu.node) return
+                  retryRouteRouting(contextMenu.node.routeId, contextMenu.node.nodeId)
                   setContextMenu(null)
                   setNotice(`${ROUTING_PROVIDER.label} wird erneut versucht.`)
                 }}
                 onDelete={deleteNode}
                 onClose={() => setContextMenu(null)}
-                onReturnFocus={() => {
-                  const marker = leafletMap?.getContainer().querySelector('.route-node.selected')?.closest('.route-node-wrapper')
-                  if (marker instanceof HTMLElement) marker.focus()
-                }}
+                onOpenMap={(provider) => void openOnlineMap(provider, contextMenu.coordinate, contextMenu.zoom)}
               />
             )}
           </section>

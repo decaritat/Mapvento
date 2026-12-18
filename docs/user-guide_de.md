@@ -295,6 +295,27 @@ Escape löscht die Messung, lässt das Lineal aber aktiv. Ein anderes Werkzeug
 oder ein Projektwechsel entfernt die Messung ebenfalls. Sie wird nicht
 gespeichert und verändert weder Routen noch Punkte.
 
+### Stelle in einer Onlinekarte öffnen
+
+Klicke mit der rechten Maustaste auf die Karte oder eine Routenlinie und
+wähle **In OpenStreetMap öffnen** oder **In Google Maps öffnen**. Bei einem
+Punktsymbol zählt die Position des Punkts, auch wenn du auf den Rand des
+Symbols klickst. Liegen mehrere Symbole übereinander, gilt das oberste.
+Am Routenpunkt stehen die beiden Einträge unter den Bearbeitungsaktionen.
+
+Mit **Umschalt+F10** oder der **Kontextmenütaste** öffnest du das Menü für
+den fokussierten Punkt oder, wenn die Karte den Fokus hat, für die Kartenmitte.
+Ein Ring zeigt das Ziel, solange das Menü offen ist. **Esc** oder ein
+Linksklick auf die Karte schließt das Menü, ohne einen Punkt zu setzen.
+Das funktioniert auch beim Messen und auf schreibgeschützten Routen.
+
+Erst bei der Auswahl übergibt Mapvento die Koordinaten und die aktuelle
+Zoomstufe an den gewählten Dienst, keine Namen oder Routendaten. Die
+Desktop-App öffnet den Standardbrowser, die Webversion einen neuen Tab.
+Die Stelle liegt in der Mitte der Onlinekarte, ohne zusätzlichen Pin.
+Falls Mapvento den Browser oder Tab nicht öffnen kann, kopiere den Link
+aus der Fehlermeldung in die Adresszeile.
+
 ## Route analysieren und GPX verwenden
 
 Die kompakte Anzeige unter der Karte enthält Distanz, Dauer, Aufstieg, Abstieg

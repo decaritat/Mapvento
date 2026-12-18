@@ -10,7 +10,15 @@ export type ErrorBanner = {
 
 export type NodeSelection = { routeId: string; nodeId: string }
 
-export type NodeContextMenu = NodeSelection & { x: number; y: number; keyboard?: boolean }
+export type MapMenu = {
+  x: number
+  y: number
+  coordinate: Coordinate
+  zoom: number
+  node?: NodeSelection
+  keyboard: boolean
+  returnFocus: () => void
+}
 
 export type PlaceSearchResult = {
   place_id: number
@@ -21,3 +29,4 @@ export type PlaceSearchResult = {
   geojson?: Geometry
 }
 import type { Geometry } from 'geojson'
+import type { Coordinate } from '../domain/routeModel'

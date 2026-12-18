@@ -1,5 +1,6 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import L from 'leaflet'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const desktop = vi.hoisted(() => ({ invoke: vi.fn(), openUrl: vi.fn(), onCloseRequested: vi.fn(), unlisten: vi.fn() }))
@@ -33,6 +34,37 @@ describe('desktop header', () => {
     desktop.unlisten.mockReset()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
+  })
+
+  it('opens the route node coordinate in the system browser and reports native opener failures without a webview fallback', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const mapSpy = vi.spyOn(L, 'map')
+    const open = vi.spyOn(window, 'open')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<App />))
+      const map: L.Map = mapSpy.mock.results[0].value
+      await act(async () => { map.fire('click', { latlng: L.latLng(51.125, 9.25), originalEvent: new MouseEvent('click') }) })
+      const marker = container.querySelector<HTMLElement>('.route-node-wrapper')!
+      await act(async () => {
+        marker.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, button: 2, clientX: 125, clientY: 123 }))
+      })
+      const online = container.querySelector<HTMLButtonElement>('.context-menu hr + button')!
+      expect(online.textContent).toBe('In OpenStreetMap öffnen')
+      expect(desktop.openUrl).not.toHaveBeenCalled()
+      desktop.openUrl.mockRejectedValueOnce(new Error('No browser'))
+      await act(async () => online.click())
+      const url = `https://www.openstreetmap.org/#map=${map.getZoom()}/51.125/9.25`
+      expect(desktop.openUrl).toHaveBeenCalledWith(url)
+      expect(open).not.toHaveBeenCalled()
+      expect(container.querySelector<HTMLInputElement>('.map-link')?.value).toBe(url)
+      expect(container.querySelector('.context-menu')).toBeNull()
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
   })
 
   it('uses the newly selected desktop path for subsequent saves and retains it after cancellation', async () => {

@@ -68,6 +68,17 @@ Mapvento reports that the browser's HTTP cache is being used. Only requested
 tiles are cached; this is not a full offline-map download, and uncached or
 expired tiles require network access.
 
+## External map links
+
+The main map's context menu uses the clicked position, the focused map center
+or a marker's anchor. The temporary target and menu are UI state only, outside
+project history. Selecting a provider builds a keyless HTTPS link with the
+center and zoom, using OpenStreetMap's `#map` fragment or the Google Maps
+`map_action=map` URL. These are external views, not tile providers. Tauri
+delegates to the system opener; the web app opens a separate tab without an
+opener or referrer. A failed handoff exposes the URL for manual copying and
+logs the provider but not the URL or coordinates. Page loading is not monitored.
+
 ## Routing and elevation
 
 Routing requests go to the public BRouter endpoint,

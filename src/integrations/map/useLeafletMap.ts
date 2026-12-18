@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import L from 'leaflet'
-import type { ErrorBanner, NodeContextMenu, NodeSelection, PlaceSearchResult, ToolMode } from '../../app/appTypes'
+import type { ErrorBanner, MapMenu, NodeSelection, PlaceSearchResult, ToolMode } from '../../app/appTypes'
 import { getDisplayedRouteCoordinates, type Coordinate, type MapPoint, type ProfilePointDetails, type ProjectFile, type Route } from '../../domain/routeModel'
 import type { StartSettings, Units } from '../../domain/settings'
 import { useMapTileLayers } from './useMapTileLayers'
@@ -9,6 +9,7 @@ import { useMapPointLayers } from './useMapPointLayers'
 import { useMapDistanceMarkers } from './useMapDistanceMarkers'
 import { useMapProfileMarker } from './useMapProfileMarker'
 import { useMapEditingInteractions } from './useMapEditingInteractions'
+import { useMapContextMenu } from './useMapContextMenu'
 import { useMapMeasurement } from './useMapMeasurement'
 import { useOsmPlaces } from '../../features/osm-places/useOsmPlaces'
 import type { EditProject } from '../../features/project-history/useProjectHistory'
@@ -29,9 +30,9 @@ type Props = {
   mapHoveredPoint: ProfilePointDetails | null
   sectionCoordinates?: Coordinate[]
   selectedNode: NodeSelection | null
-  contextMenu: NodeContextMenu | null
+  contextMenu: MapMenu | null
   setSelectedNode: Dispatch<SetStateAction<NodeSelection | null>>
-  setContextMenu: Dispatch<SetStateAction<NodeContextMenu | null>>
+  setContextMenu: Dispatch<SetStateAction<MapMenu | null>>
   setErrorBanner: Dispatch<SetStateAction<ErrorBanner | null>>
   setNotice: Dispatch<SetStateAction<string>>
   setCacheWarning: Dispatch<SetStateAction<string>>
@@ -83,8 +84,9 @@ export function useLeafletMap({
     openPointEditor,
   })
 
-  const osmPlaces = useOsmPlaces(mapInstance, placesDiagnostics, clearRouteNodeFocus, toolMode !== 'measure')
-  useMapMeasurement(mapInstance, toolMode, routePropertiesOpen, projectGeneration)
+  const bindMarkerMenu = useMapContextMenu(mapInstance, contextMenu, setContextMenu, setSelectedNode, routePropertiesOpen)
+  const osmPlaces = useOsmPlaces(mapInstance, placesDiagnostics, clearRouteNodeFocus, toolMode !== 'measure', bindMarkerMenu)
+  useMapMeasurement(mapInstance, toolMode, routePropertiesOpen || Boolean(contextMenu), projectGeneration)
 
   useMapPointLayers({
     map: mapInstance,
@@ -99,7 +101,7 @@ export function useLeafletMap({
     focusedRouteNodeRef,
     pointerDownRouteNodeRef,
     setSelectedNode,
-    setContextMenu,
+    bindMarkerMenu,
     setNotice,
     updateNode,
     openPointEditor,
@@ -234,6 +236,7 @@ export function useLeafletMap({
       }),
       title: result.display_name,
     }).addTo(map)
+    bindMarkerMenu(marker)
     searchLayerRef.current = marker
     map.setView([latitude, longitude], 15, { animate: true })
   }
