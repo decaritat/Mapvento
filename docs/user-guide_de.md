@@ -454,6 +454,21 @@ Diese Kartenansicht und Layer werden beim nächsten Programmstart verwendet:
 
 ![Einstellungen für Distanz, Höhe und Dauer](images/mapvento-units_de.png)
 
+### Neue Routen
+
+Wähle den Routentyp (**Wandern** oder **Radfahren**), eine Farbe aus der
+Palette oder eine eigene Farbe sowie die Vorgaben für Abstandsmarker. Wenn
+die Marker eingeschaltet sind, kannst du den Abstand automatisch an den
+Kartenmaßstab anpassen lassen oder eine feste Schrittweite in Kilometern
+bzw. Meilen eingeben. Die letzte gültige manuelle Schrittweite bleibt
+beim Ausschalten der Marker oder beim Wechsel auf **Automatisch** erhalten.
+
+Mit **Übernehmen** werden die Vorgaben lokal in der App gespeichert. Sie
+gelten in allen Projekten, aber nur für Routen, die du anschließend über
+**Neue Route** anlegst. Vorhandene Routen und GPX-Importe bleiben unverändert.
+Die Standardwerte sind **Wandern**, **Hellgrün**, ausgeschaltete
+Abstandsmarker, **Automatisch** und **1 km** als manuelle Schrittweite.
+
 ### Entwicklung
 
 Diese Diagnoseoptionen sind für die Analyse von Problemen gedacht und

@@ -10,6 +10,7 @@ once released versions are maintained.
 
 ### Added
 
+- Configure the default type, color, and distance markers for new routes.
 - Open a map position in OpenStreetMap or Google Maps at the current zoom level.
 - Undo and redo project, route and POI edits, including complete GPX imports.
 - Move editable POIs by dragging them on the map.
@@ -22,6 +23,7 @@ once released versions are maintained.
 
 ### Fixed
 
+- Keep the settings dialog the same size across categories and scroll its content in smaller windows.
 - Let project descriptions grow without an inner scrollbar and move the dark route-list scrollbar into the sidebar margin.
 
 ## [0.4.0] - 2026-12-13

@@ -514,12 +514,9 @@ function App() {
       id: uid('route'),
       name: `Neue ${project.routes.length + 1}. Route`,
       description: '',
-      type: 'hiking',
       editable: true,
       nodes: [],
-      showDistanceMarkers: false,
-      distanceMarkerMode: 'auto',
-      distanceMarkerStepKm: 1,
+      ...settings.newRoutes,
     }
     if (!editProject(`Route „${route.name}“ angelegt`, (current) => ({
       ...current,

@@ -2,26 +2,12 @@ import { ExternalLink } from '../shared/ExternalLink'
 import { useState } from 'react'
 import { ROUTING_PROVIDER, routingProfileLabel } from '../../domain/routing'
 import { DISTANCE_MARKER_MIN_STEP_KM, DISTANCE_MARKER_MAX_STEP_KM, isValidDistanceMarkerStepKm } from '../../domain/routeMetrics'
-import { DEFAULT_ROUTE_COLOR, type Route, type RouteType } from '../../domain/routeModel'
+import type { Route, RouteType } from '../../domain/routeModel'
 import { distanceInKm, distanceInUnit, type Units } from '../../domain/settings'
 import { formatNumberInput, parseNumberInput } from '../../domain/numberFormat'
 import { useModalFocus } from '../shared/useModalFocus'
 
-const routeColors = [
-  { value: DEFAULT_ROUTE_COLOR, name: 'Hellgrün (Standardfarbe)' },
-  { value: '#ffb86c', name: 'Orange' },
-  { value: '#72b7ff', name: 'Hellblau' },
-  { value: '#d6a8ff', name: 'Hellviolett' },
-  { value: '#ff7b72', name: 'Korallrot' },
-  { value: '#f2cc60', name: 'Gelb' },
-  { value: '#00c2a8', name: 'Türkis' },
-  { value: '#a855f7', name: 'Violett' },
-]
-function getCustomRouteColor(route: Route) {
-  if (route.customColor) return route.customColor
-  if (route.color && !routeColors.some(({ value }) => value === route.color?.toLowerCase())) return route.color
-  return undefined
-}
+import { RouteColorControls } from './RouteColorControls'
 
 export function RouteEditor({ route, top, left, updateRouteDraft, saveRouteProperties, close, units, restoreFocus }: {
   units: Units
@@ -37,13 +23,10 @@ export function RouteEditor({ route, top, left, updateRouteDraft, saveRoutePrope
       initialFocus: '.sidebar-route-input:not(:disabled)',
       restoreFocus,
     })
-    const customColor = getCustomRouteColor(route)
     const editorTop = `min(${top}px, calc(100vh - 160px))`
     const [stepInput, setStepInput] = useState(() =>
       formatNumberInput(distanceInUnit(route.distanceMarkerStepKm ?? 1, units.distance)),
     )
-    const currentColor = (route.color ?? DEFAULT_ROUTE_COLOR).toLowerCase()
-    const selectedColor = routeColors.find(({ value }) => value === currentColor)
     const showDistanceMarkers = Boolean(route.showDistanceMarkers)
     const distanceMarkerMode = route.distanceMarkerMode === 'manual' ? 'manual' : 'auto'
     const manualDistanceMarkerInvalid =
@@ -127,42 +110,7 @@ export function RouteEditor({ route, top, left, updateRouteDraft, saveRoutePrope
             />
           </div>
         ) : null}
-        <div className="route-editor-section route-color-section">
-          <span className="route-editor-section-label">Routenfarbe</span>
-          <div className="route-color-controls">
-            <div className="color-swatches" role="group" aria-label="Schnellwahl Routenfarbe">
-              {routeColors.map((color) => (
-                <button
-                  key={color.value}
-                  type="button"
-                  className={`color-swatch ${currentColor === color.value ? 'selected' : ''}`}
-                  style={{ backgroundColor: color.value }}
-                  aria-label={`${color.name}, ${color.value}`}
-                  aria-pressed={currentColor === color.value}
-                  title={`${color.name} (${color.value})`}
-                  onClick={() => updateRouteDraft({ color: color.value, customColor })}
-                />
-              ))}
-            </div>
-            <label className="sidebar-color-picker" title="Eigene Routenfarbe">
-              <input
-                type="color"
-                value={customColor ?? '#000000'}
-                onChange={(event) =>
-                  updateRouteDraft({
-                    color: event.target.value,
-                    customColor: event.target.value,
-                  })
-                }
-                aria-label="Eigene Routenfarbe"
-              />
-              <span>Eigene Farbe</span>
-            </label>
-          </div>
-          <span className="route-color-current">
-            Aktuell: {selectedColor ? `${selectedColor.name} (${selectedColor.value})` : `Eigene Farbe (${route.color})`}
-          </span>
-        </div>
+        <RouteColorControls color={route.color} customColor={route.customColor} onChange={updateRouteDraft} />
         <fieldset className="distance-marker-settings">
           <legend className="distance-marker-heading">
             <label className="distance-marker-toggle">

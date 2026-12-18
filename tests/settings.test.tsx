@@ -29,6 +29,10 @@ async function select(label: string, value: string) {
 async function input(label: string, value: string) {
   const field = Array.from(document.querySelectorAll('label')).find((item) => item.textContent?.startsWith(label))?.querySelector('input')
   if (!field) throw new Error(`Input not found: ${label}`)
+  await setInputValue(field, value)
+}
+
+async function setInputValue(field: HTMLInputElement, value: string) {
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
   await act(async () => { setter.call(field, value); field.dispatchEvent(new Event('input', { bubbles: true })) })
 }
@@ -82,6 +86,95 @@ describe('settings and units', () => {
   it('keeps short-route selection at the correct profile position', () => {
     const route = { ...initialProject.routes[0], nodes: [{ id: 'a', coordinate: [0, 0] as [number, number] }, { id: 'b', coordinate: [0.001, 0] as [number, number] }], geometry: [[0, 0], [0.001, 0]] as [number, number][] }
     expect(profileDetailsAtIndex(route, 1).profileFraction).toBe(1)
+  })
+
+  it('loads older settings and rejects malformed new-route defaults', () => {
+    const { version, start, units, general, developer, newRoutes } = DEFAULT_SETTINGS
+    const oldSettings = { version, start, units, general, developer }
+    expect(parseSettings(oldSettings).newRoutes).toEqual(newRoutes)
+
+    for (const patch of [{ type: 'car' }, { color: 'purple' }, { customColor: '#123' }, { showDistanceMarkers: 'yes' },
+      { distanceMarkerMode: 'fixed' }, { distanceMarkerStepKm: 0.09 }, { distanceMarkerStepKm: 1000.1 }]) {
+      expect(() => parseSettings({ ...oldSettings, newRoutes: { ...newRoutes, ...patch } })).toThrow(/Vorgaben für neue Routen/)
+    }
+  })
+
+  it('applies saved defaults only to new routes and preserves them through undo and redo', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const createRoute = async () => {
+      await click(container.querySelector<HTMLButtonElement>('[aria-label="Neue Route erstellen oder GPX importieren"]')!)
+      await click(button(document, 'Weiter'))
+    }
+    const openRouteDefaults = async () => {
+      await openSettings(container)
+      await click(button(document, 'Neue Routen'))
+    }
+    const openProperties = async (name: string) => {
+      await click(container.querySelector<HTMLButtonElement>(`[aria-label="Aktionen für ${name}"]`)!)
+      await click(button(document, 'Eigenschaften'))
+    }
+    try {
+      await act(async () => root.render(<App />))
+      await openRouteDefaults()
+      await select('Routentyp', 'cycling')
+      await click(document.querySelector<HTMLButtonElement>('[aria-label="Orange, #ffb86c"]')!)
+      expect(document.querySelector('[aria-label="Orange, #ffb86c"]')?.getAttribute('aria-pressed')).toBe('true')
+      await setInputValue(document.querySelector<HTMLInputElement>('[aria-label="Eigene Routenfarbe"]')!, '#336699')
+      const markerSwitch = document.querySelector<HTMLInputElement>('.settings-fields [role="switch"]')!
+      await click(markerSwitch)
+      await select('Markermodus', 'manual')
+      await input('Schrittweite', '0,09')
+      await click(button(document, 'Übernehmen'))
+      expect(document.querySelector('[role="alert"]')?.textContent).toContain('Wert zwischen')
+      expect(localStorage.getItem(SETTINGS_KEY)).toBeNull()
+      await input('Schrittweite', '3,218688')
+      await select('Markermodus', 'auto')
+      await click(markerSwitch)
+      await click(markerSwitch)
+      await select('Markermodus', 'manual')
+      await click(button(document, 'Einheiten'))
+      await select('Distanz', 'mi')
+      await click(button(document, 'Neue Routen'))
+      expect(document.querySelector<HTMLInputElement>('.settings-marker-step')?.value).toBe('2')
+      await click(button(document, 'Übernehmen'))
+      const saved = readSettings(localStorage).settings
+      expect(saved.newRoutes).toMatchObject({
+        type: 'cycling', color: '#336699', customColor: '#336699', showDistanceMarkers: true,
+        distanceMarkerMode: 'manual', distanceMarkerStepKm: 3.218688,
+      })
+
+      await createRoute()
+      expect(container.querySelectorAll('.route-card')).toHaveLength(2)
+      await click(container.querySelector<HTMLButtonElement>('[aria-label^="Rückgängig: Route "]')!)
+      expect(container.querySelectorAll('.route-card')).toHaveLength(1)
+
+      await openRouteDefaults()
+      await click(button(document, 'Standardeinstellungen wiederherstellen'))
+      await click(button(document, 'Abbrechen'))
+      expect(readSettings(localStorage).settings).toEqual(saved)
+      await openRouteDefaults()
+      await click(button(document, 'Standardeinstellungen wiederherstellen'))
+      await click(button(document, 'Übernehmen'))
+      expect(readSettings(localStorage).settings).toEqual({ ...saved, newRoutes: DEFAULT_SETTINGS.newRoutes })
+
+      await click(container.querySelector<HTMLButtonElement>('[aria-label^="Wiederholen: Route "]')!)
+      await openProperties('Neue 2. Route')
+      expect(document.querySelector<HTMLSelectElement>('[aria-label="Routentyp"]')?.value).toBe('cycling')
+      expect(document.querySelector('.route-color-current')?.textContent).toContain('#336699')
+      expect(document.querySelector<HTMLInputElement>('[aria-label="Manuelle Schrittweite in Meilen"]')?.value).toBe('2')
+      await click(button(document, 'Abbrechen'))
+      await openProperties(initialProject.routes[0].name)
+      expect(document.querySelector<HTMLSelectElement>('[aria-label="Routentyp"]')?.value).toBe(initialProject.routes[0].type)
+      expect(document.querySelector('.route-color-current')?.textContent).not.toContain('#336699')
+      await click(button(document, 'Abbrechen'))
+      await createRoute()
+      await openProperties('Neue 3. Route')
+      expect(document.querySelector<HTMLSelectElement>('[aria-label="Routentyp"]')?.value).toBe('hiking')
+      expect(document.querySelector<HTMLInputElement>('.route-editor .distance-marker-toggle input')?.checked).toBe(false)
+    } finally { await act(async () => root.unmount()); container.remove() }
   })
 
   it('displays small profile-axis steps with their significant decimal places', async () => {

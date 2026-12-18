@@ -188,6 +188,12 @@ validated and normalized at import boundaries; unsupported versions and
 invalid structures are rejected. Project save and open operations also write
 the current project to browser `localStorage` under `mapvento-project`.
 
+The app stores new-route defaults in `mapvento-settings`, outside project
+files and project history. Older settings without this category retain the
+built-in defaults. Manual creation copies the saved type, color and distance
+marker options into the route as part of the existing single project edit.
+Opening projects and importing GPX do not use these defaults.
+
 GPX imports create read-only routes and points. GPX export is available for
 editable routes and exports their displayed geometry, not their segment modes.
 File operations are adapted for Tauri's native dialogs,

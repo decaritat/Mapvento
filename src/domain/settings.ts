@@ -1,5 +1,7 @@
 import { DEFAULT_LAYER_ID, isPersistableLayerId, isPersistableOverlayId } from './mapLayers'
 import { formatNumber } from './numberFormat'
+import { isValidDistanceMarkerStepKm } from './distanceMarkerStep'
+import { DEFAULT_ROUTE_COLOR, type DistanceMarkerMode, type RouteType } from './routeModel'
 
 export const durationFormats = [
   { value: 'hours-minutes', label: 'h min' },
@@ -38,7 +40,16 @@ export type GeneralSettings = {
   checkForUpdates: boolean
 }
 
-export type Settings = { version: 1; start: StartSettings; units: Units; general: GeneralSettings; developer: DeveloperSettings }
+export type NewRouteDefaults = {
+  type: RouteType
+  color: string
+  customColor?: string
+  showDistanceMarkers: boolean
+  distanceMarkerMode: DistanceMarkerMode
+  distanceMarkerStepKm: number
+}
+
+export type Settings = { version: 1; start: StartSettings; units: Units; general: GeneralSettings; developer: DeveloperSettings; newRoutes: NewRouteDefaults }
 
 export const DEFAULT_SETTINGS: Settings = {
   version: 1,
@@ -46,9 +57,36 @@ export const DEFAULT_SETTINGS: Settings = {
   units: { distance: 'km', elevation: 'm', duration: 'hours-minutes' },
   general: { checkForUpdates: !import.meta.env.DEV },
   developer: { cacheDiagnostics: false, placesDiagnostics: false, applicationLogging: false },
+  newRoutes: {
+    type: 'hiking',
+    color: DEFAULT_ROUTE_COLOR,
+    showDistanceMarkers: false,
+    distanceMarkerMode: 'auto',
+    distanceMarkerStepKm: 1,
+  },
 }
 
 export const SETTINGS_KEY = 'mapvento-settings'
+
+function isHexColor(value: unknown): value is string {
+  return typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
+}
+
+function parseNewRouteDefaults(value: unknown): NewRouteDefaults {
+  if (value === undefined) return DEFAULT_SETTINGS.newRoutes
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error('Die Vorgaben für neue Routen haben ein ungültiges Format.')
+  }
+  const { type, color, customColor, showDistanceMarkers, distanceMarkerMode, distanceMarkerStepKm } = value as Record<string, unknown>
+  if ((type !== 'hiking' && type !== 'cycling') ||
+      !isHexColor(color) || (customColor !== undefined && !isHexColor(customColor)) ||
+      typeof showDistanceMarkers !== 'boolean' ||
+      (distanceMarkerMode !== 'auto' && distanceMarkerMode !== 'manual') ||
+      !isValidDistanceMarkerStepKm(distanceMarkerStepKm)) {
+    throw new Error('Die Vorgaben für neue Routen enthalten ungültige Werte.')
+  }
+  return { type, color, ...(customColor !== undefined ? { customColor } : {}), showDistanceMarkers, distanceMarkerMode, distanceMarkerStepKm }
+}
 
 export function parseSettings(value: unknown): Settings {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('Einstellungen sind kein Objekt.')
@@ -88,6 +126,7 @@ export function parseSettings(value: unknown): Settings {
       placesDiagnostics: developer.placesDiagnostics === true,
       applicationLogging: developer.applicationLogging === true,
     },
+    newRoutes: parseNewRouteDefaults(data.newRoutes),
   }
 }
 
