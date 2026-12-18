@@ -39,6 +39,125 @@ describe('application interactions', () => {
     vi.unstubAllGlobals()
   })
 
+  it('opens only the chosen online map at the latest target and preserves redo', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.stubGlobal('scrollTo', vi.fn())
+    const mapSpy = vi.spyOn(L, 'map')
+    const tab = { opener: window, document: document.implementation.createHTMLDocument(), location: { replace: vi.fn() } }
+    const open = vi.fn(() => tab)
+    vi.stubGlobal('open', open)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const actions = () => Array.from(container.querySelectorAll<HTMLButtonElement>('.context-menu button'))
+    try {
+      await act(async () => root.render(<App />))
+      const map: L.Map = mapSpy.mock.results[0].value
+      await act(async () => { map.setView([49.5, 8.5], 15, { animate: false }) })
+      await act(async () => { map.fire('click', { latlng: L.latLng(49, 8), originalEvent: new MouseEvent('click') }) })
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts="Control+Z"]')!.click())
+      const surface = map.getContainer()
+      const center = map.getCenter().wrap()
+      await act(async () => {
+        surface.focus()
+        surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true }))
+      })
+      expect(actions().map((item) => item.textContent)).toEqual(['In OpenStreetMap öffnen', 'In Google Maps öffnen'])
+      expect(document.activeElement).toBe(actions()[0])
+      expect(container.querySelector('.map-menu-target')).not.toBeNull()
+      expect(open).not.toHaveBeenCalled()
+      await act(async () => actions()[0].click())
+      expect(open).toHaveBeenCalledWith('about:blank', '_blank')
+      expect(tab.opener).toBeNull()
+      expect(tab.location.replace).toHaveBeenCalledWith(`https://www.openstreetmap.org/#map=15/${center.lat}/${center.lng}`)
+      expect(document.activeElement).toBe(surface)
+      expect(container.querySelector('.map-menu-target')).toBeNull()
+      const context = (lon: number) => act(async () => {
+        map.fire('contextmenu', { latlng: L.latLng(-12.25, lon), originalEvent: new MouseEvent('contextmenu') })
+      })
+      await context(8)
+      await context(350)
+      expect(actions()).toHaveLength(2)
+      await act(async () => actions()[1].click())
+      expect(tab.location.replace).toHaveBeenLastCalledWith('https://www.google.com/maps/@?api=1&map_action=map&center=-12.25%2C-10&zoom=15')
+      await context(8)
+      await act(async () => { map.fire('zoomstart') })
+      expect(actions()).toHaveLength(0)
+      await context(8)
+      await act(async () => { map.fire('movestart') })
+      expect(actions()).toHaveLength(0)
+      await act(async () => { surface.querySelector('.leaflet-control')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })) })
+      expect(actions()).toHaveLength(0)
+      expect(open).toHaveBeenCalledTimes(2)
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts^="Control+Y"]')!.click())
+      expect(container.querySelectorAll('.route-node')).toHaveLength(1)
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
+  it('uses the read-only POI anchor while measuring and provides a selectable URL for blocked tabs', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.stubGlobal('scrollTo', vi.fn())
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const mapSpy = vi.spyOn(L, 'map')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<App />))
+      const map: L.Map = mapSpy.mock.results[0].value
+      const input = container.querySelector<HTMLInputElement>('input[accept^=".gpx"]')!
+      const text = async () => `<gpx><wpt lat="49.25" lon="8.75"><name>Privat</name></wpt>
+        <trk><name>Weg</name><trkseg><trkpt lat="49" lon="8"/><trkpt lat="50" lon="9"/></trkseg></trk></gpx>`
+      Object.defineProperty(input, 'files', { value: [{ text }] })
+      await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })) })
+      await act(async () => button(container, 'Entfernung messen').click())
+      await act(async () => { map.fire('click', { latlng: L.latLng(49, 8), originalEvent: new MouseEvent('click') }) })
+      const poi = container.querySelector<HTMLElement>('.point-marker-wrapper')!
+      const status = () => container.querySelector('.measurement-status')?.textContent
+      const start = status()
+      expect(start).toContain('0 m')
+      await act(async () => {
+        poi.focus()
+        poi.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true }))
+      })
+      expect(document.activeElement?.textContent).toBe('In OpenStreetMap öffnen')
+      await act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+      expect(document.activeElement).toBe(poi)
+      expect(status()).toBe(start)
+      const rightClick = () => act(async () => {
+        poi.querySelector('.point-marker-label')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, button: 2, clientX: 500, clientY: 250 }))
+      })
+      await rightClick()
+      expect(container.querySelectorAll('.context-menu button')).toHaveLength(2)
+      await act(async () => map.getContainer().click())
+      expect(container.querySelector('.context-menu')).toBeNull()
+      expect(status()).toBe(start)
+      expect(open).not.toHaveBeenCalled()
+      await rightClick()
+      await act(async () => container.querySelector<HTMLButtonElement>('.context-menu button')!.click())
+      const link = container.querySelector<HTMLInputElement>('[role="alert"] input[readonly]')!
+      expect(link.value).toBe(`https://www.openstreetmap.org/#map=${map.getZoom()}/49.25/8.75`)
+      expect(container.querySelector('.context-menu')).toBeNull()
+      expect(status()).toBe(start)
+      expect(document.querySelector('.poi-editor')).toBeNull()
+      const line = container.querySelector<SVGPathElement>('.leaflet-overlay-pane path:not(.leaflet-interactive)')!
+      const position = map.containerPointToLatLng([120, 85]).wrap()
+      await act(async () => {
+        line.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, button: 2, clientX: 120, clientY: 85 }))
+      })
+      await act(async () => container.querySelector<HTMLButtonElement>('.context-menu button')!.click())
+      expect(container.querySelector<HTMLInputElement>('.map-link')?.value)
+        .toBe(`https://www.openstreetmap.org/#map=${map.getZoom()}/${position.lat}/${position.lng}`)
+      expect(status()).toBe(start)
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
   it('omits coordinates from the POI dialog and records map drags separately from property edits', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('scrollTo', vi.fn())
@@ -1081,6 +1200,7 @@ describe('application interactions', () => {
 
   it('dismisses the node menu without activating a route line or another marker', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.stubGlobal('scrollTo', vi.fn())
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
     localStorage.setItem('mapvento-project', JSON.stringify({
       ...initialProject,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import { getPoiIcon, poiIconSvg } from '../../integrations/map/poiIcons'
+import type { BindMarkerMenu } from '../../integrations/map/useMapContextMenu'
 import { cellsForBounds, PLACES_ZOOM, type PlaceCell } from './placeCells'
 import { loadPlaces, type PlacesProgress } from './loadPlaces'
 import { PLACE_KINDS, placeKind, type Bounds, type Place, type PlaceCategory, type PlaceKindId, type PlacesDiagnostic } from './places'
@@ -78,7 +79,7 @@ function viewportForMap(map: L.Map, sequence: number): Viewport {
   }
 }
 
-export function useOsmPlaces(map: L.Map | null, diagnosticsEnabled = false, onPlaceSelected: () => void = noop, interactive = true): PlacesControlState {
+export function useOsmPlaces(map: L.Map | null, diagnosticsEnabled = false, onPlaceSelected: () => void = noop, interactive = true, bindMarkerMenu?: BindMarkerMenu): PlacesControlState {
   const [selectedKinds, setSelectedKinds] = useState<PlaceKindId[]>([])
   const [activeKinds, setActiveKinds] = useState<PlaceKindId[]>([])
   const [viewport, setViewport] = useState<Viewport | null>(null)
@@ -207,13 +208,14 @@ export function useOsmPlaces(map: L.Map | null, diagnosticsEnabled = false, onPl
       const icon = getPoiIcon(kind.icon)
       const title = place.tags.name ? `${icon.label}: ${place.tags.name}` : icon.label
       const marker = L.marker([place.latitude, longitude], {
-        title, alt: title, keyboard: interactive, interactive,
+        title, alt: title, keyboard: interactive || Boolean(bindMarkerMenu), interactive,
         icon: L.divIcon({
           className: 'osm-place-marker-wrapper',
           html: `<span class="osm-place-marker">${poiIconSvg(icon)}</span>`,
           iconSize: [26, 26], iconAnchor: [13, 13],
         }),
       }).addTo(markers)
+      bindMarkerMenu?.(marker)
       const markerElement = marker.getElement()
       const isSelected = selectedMarkerKey.current === `${place.type}:${place.id}`
       marker.setZIndexOffset(isSelected ? 1000 : 0)
@@ -248,7 +250,7 @@ export function useOsmPlaces(map: L.Map | null, diagnosticsEnabled = false, onPl
     return () => {
       markers.remove()
     }
-  }, [map, activeKinds, viewport, entries, onPlaceSelected, interactive])
+  }, [map, activeKinds, viewport, entries, onPlaceSelected, interactive, bindMarkerMenu])
 
   const toggleKind = useCallback((kind: PlaceKindId, selected: boolean) => {
     if (!selected) {

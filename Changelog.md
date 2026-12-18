@@ -10,6 +10,7 @@ once released versions are maintained.
 
 ### Added
 
+- Open a map position in OpenStreetMap or Google Maps at the current zoom level.
 - Undo and redo project, route and POI edits, including complete GPX imports.
 - Move editable POIs by dragging them on the map.
 - Analyze a route section in the elevation profile with live statistics and a zoomable detail view. The map highlights the section even when the route is hidden.

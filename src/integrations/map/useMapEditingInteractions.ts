@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import L from 'leaflet'
-import type { NodeContextMenu, NodeSelection, ToolMode } from '../../app/appTypes'
+import type { MapMenu, NodeSelection, ToolMode } from '../../app/appTypes'
 import { projectCoordinate } from '../../domain/mapCoordinates'
 import { defaultPoiIcon } from '../../domain/poiIconIds'
 import type { MapPoint, Route, RouteNode } from '../../domain/routeModel'
@@ -13,11 +13,11 @@ type Props = {
   activeRoute: Route | undefined
   toolMode: ToolMode
   routePropertiesOpen: boolean
-  contextMenu: NodeContextMenu | null
+  contextMenu: MapMenu | null
   selectedNode: NodeSelection | null
   editProject: EditProject
   setSelectedNode: Dispatch<SetStateAction<NodeSelection | null>>
-  setContextMenu: Dispatch<SetStateAction<NodeContextMenu | null>>
+  setContextMenu: Dispatch<SetStateAction<MapMenu | null>>
   setNotice: Dispatch<SetStateAction<string>>
   openPointEditor: (point: MapPoint, isNew: boolean, clientX: number, clientY: number) => void
 }
@@ -51,14 +51,6 @@ export function useMapEditingInteractions({
     }
     setSelectedNode(null)
   }, [setSelectedNode])
-
-  const dismissContextMenu = useCallback(() => {
-    setContextMenu(null)
-    if (contextMenu?.keyboard) {
-      const marker = map?.getContainer().querySelector('.route-node.selected')?.closest('.route-node-wrapper')
-      if (marker instanceof HTMLElement) marker.focus()
-    }
-  }, [contextMenu, map, setContextMenu])
 
   useEffect(() => {
     selectedNodeRef.current = selectedNode
@@ -131,30 +123,6 @@ export function useMapEditingInteractions({
   }, [activeRoute?.id, activeRoute?.visibility, clearRouteNodeFocus, setContextMenu])
 
   useEffect(() => {
-    if (!map || !contextMenu) return
-    const container = map.getContainer()
-    const isMapClick = (event: MouseEvent) =>
-      event.button === 0 && !(event.target instanceof Element && event.target.closest('.leaflet-control'))
-    const onMouseDown = (event: MouseEvent) => {
-      if (!isMapClick(event)) return
-      event.preventDefault()
-      event.stopImmediatePropagation()
-    }
-    const onClick = (event: MouseEvent) => {
-      if (!isMapClick(event)) return
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      dismissContextMenu()
-    }
-    container.addEventListener('mousedown', onMouseDown, true)
-    container.addEventListener('click', onClick, true)
-    return () => {
-      container.removeEventListener('mousedown', onMouseDown, true)
-      container.removeEventListener('click', onClick, true)
-    }
-  }, [map, contextMenu, dismissContextMenu])
-
-  useEffect(() => {
     if (!map) return
     const onClick = (event: L.LeafletMouseEvent) => {
       if (suppressNextRouteClickRef.current) {
@@ -163,7 +131,8 @@ export function useMapEditingInteractions({
       }
       if (routePropertiesOpen) return
       if (contextMenu) {
-        dismissContextMenu()
+        setContextMenu(null)
+        if (contextMenu.keyboard) contextMenu.returnFocus()
         return
       }
       if (toolMode === 'point') {
@@ -215,7 +184,7 @@ export function useMapEditingInteractions({
     return () => {
       map.off('click', onClick)
     }
-  }, [map, activeRoute, contextMenu, routePropertiesOpen, toolMode, openPointEditor, dismissContextMenu, editProject, setNotice, clearRouteNodeFocus])
+  }, [map, activeRoute, contextMenu, routePropertiesOpen, toolMode, openPointEditor, setContextMenu, editProject, setNotice, clearRouteNodeFocus])
 
   return {
     focusedRouteNodeRef,

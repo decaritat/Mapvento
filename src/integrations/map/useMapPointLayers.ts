@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import type { MutableRefObject } from 'react'
-import type { NodeContextMenu, NodeSelection, ToolMode } from '../../app/appTypes'
+import type { NodeSelection, ToolMode } from '../../app/appTypes'
+import type { BindMarkerMenu } from './useMapContextMenu'
 import { projectCoordinate } from '../../domain/mapCoordinates'
 import { getDisplayedRouteCoordinates, type Coordinate, type MapPoint, type ProjectFile } from '../../domain/routeModel'
 import { createPoiMarkerIcon, watchPoiMarkerLayout, type PoiMarkerEntry } from './poiMarkerLayout'
@@ -21,7 +22,7 @@ type Props = {
   focusedRouteNodeRef: MutableRefObject<string | null>
   pointerDownRouteNodeRef: MutableRefObject<string | null>
   setSelectedNode: (selection: NodeSelection | null) => void
-  setContextMenu: (menu: NodeContextMenu | null) => void
+  bindMarkerMenu: BindMarkerMenu
   setNotice: (notice: string) => void
   updateNode: (routeId: string, nodeId: string, coordinate: Coordinate) => boolean
   openPointEditor: (point: MapPoint, isNew: boolean, clientX: number, clientY: number) => void
@@ -43,7 +44,7 @@ export function useMapPointLayers({
   focusedRouteNodeRef,
   pointerDownRouteNodeRef,
   setSelectedNode,
-  setContextMenu,
+  bindMarkerMenu,
   setNotice,
   updateNode,
   openPointEditor,
@@ -131,7 +132,7 @@ export function useMapPointLayers({
             route.editable &&
             active,
           interactive: active && toolMode !== 'measure',
-          keyboard: active && toolMode !== 'measure',
+          keyboard: active,
           icon: L.divIcon({
             className: `route-node-wrapper ${active ? 'active' : ''}`,
             html: `<span class="route-node ${positionClass}"><span class="route-node-symbol"></span><span class="route-node-number">${index + 1}</span></span>`,
@@ -147,6 +148,7 @@ export function useMapPointLayers({
           )
         }
         markersRef.current.push(marker)
+        bindMarkerMenu(marker, active ? { routeId: route.id, nodeId: node.id } : undefined)
         if (!active) return
         routeNodeMarkers.set(nodeKey, { marker, routeId: route.id, nodeId: node.id })
         marker.on('click', (event: L.LeafletMouseEvent) => {
@@ -165,7 +167,7 @@ export function useMapPointLayers({
           setNotice(`Routenpunkt ${index + 1} ausgewählt.`)
         })
         const onFocus = () => {
-          if (routePropertiesOpen) return
+          if (routePropertiesOpen || toolMode === 'measure') return
           focusedRouteNodeRef.current = nodeKey
           if (pointerDownRouteNodeRef.current === nodeKey) return
           setSelectedNode({ routeId: route.id, nodeId: node.id })
@@ -176,33 +178,11 @@ export function useMapPointLayers({
           if (event.button !== 0) return
           pointerDownRouteNodeRef.current = nodeKey
         }
-        const onKeyDown = (event: KeyboardEvent) => {
-          if (routePropertiesOpen || (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10'))) return
-          event.preventDefault()
-          event.stopPropagation()
-          const bounds = markerElement?.getBoundingClientRect()
-          if (!bounds) return
-          setSelectedNode({ routeId: route.id, nodeId: node.id })
-          setContextMenu({ x: bounds.right, y: bounds.bottom, routeId: route.id, nodeId: node.id, keyboard: true })
-        }
         markerElement?.addEventListener('mousedown', onMouseDown, true)
         markerElement?.addEventListener('focus', onFocus)
-        markerElement?.addEventListener('keydown', onKeyDown)
         marker.once('remove', () => {
           markerElement?.removeEventListener('mousedown', onMouseDown, true)
           markerElement?.removeEventListener('focus', onFocus)
-          markerElement?.removeEventListener('keydown', onKeyDown)
-        })
-        marker.on('contextmenu', (event: L.LeafletMouseEvent) => {
-          if (routePropertiesOpen) return
-          event.originalEvent.stopPropagation()
-          setSelectedNode({ routeId: route.id, nodeId: node.id })
-          setContextMenu({
-            x: event.originalEvent.clientX,
-            y: event.originalEvent.clientY,
-            routeId: route.id,
-            nodeId: node.id,
-          })
         })
         bindDrag(marker, (coordinate) => move(route.id, node.id, coordinate))
       })
@@ -212,10 +192,11 @@ export function useMapPointLayers({
         draggable: point.editable !== false && !routePropertiesOpen && toolMode !== 'measure' && toolMode !== 'pan',
         title: point.name,
         interactive: toolMode !== 'measure',
-        keyboard: toolMode !== 'measure',
+        keyboard: true,
         icon: createPoiMarkerIcon(point),
       }).addTo(map)
       poiMarkers.push({ point, marker })
+      bindMarkerMenu(marker)
       const element = marker.getElement()
       element?.setAttribute('aria-label', `POI ${point.name}`)
       const onKeyDown = (event: KeyboardEvent) => {
@@ -266,7 +247,7 @@ export function useMapPointLayers({
       markersRef.current = []
       routeNodeMarkers.clear()
     }
-  }, [map, project.activeRouteId, project.points, routes, routePropertiesOpen, toolMode, move, openPointEditor, setSelectedNode, setContextMenu, setNotice, clearRouteNodeFocus, selectedNodeRef, focusedRouteNodeRef, pointerDownRouteNodeRef, activeDragCleanupRef, suppressNextRouteClickRef, suppressClickTimerRef, editProject, setDragging])
+  }, [map, project.activeRouteId, project.points, routes, routePropertiesOpen, toolMode, move, openPointEditor, setSelectedNode, bindMarkerMenu, setNotice, clearRouteNodeFocus, selectedNodeRef, focusedRouteNodeRef, pointerDownRouteNodeRef, activeDragCleanupRef, suppressNextRouteClickRef, suppressClickTimerRef, editProject, setDragging])
 
   useEffect(() => {
     const routeNodeMarkers = routeNodeMarkersRef.current
