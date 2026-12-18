@@ -199,10 +199,24 @@ function App() {
 
   useLayoutEffect(() => {
     const textarea = projectDescriptionInput.current
-    if (!textarea) return
-    textarea.style.height = 'auto'
-    textarea.style.height = `${Math.min(textarea.scrollHeight, 80)}px`
-  }, [editingProjectName, projectDescriptionDraft, project.description])
+    if (!textarea || typeof CSS === 'undefined' || CSS.supports('field-sizing', 'content')) return
+    const resize = () => {
+      textarea.style.height = 'auto'
+      const { borderTopWidth, borderBottomWidth } = getComputedStyle(textarea)
+      const border = parseFloat(borderTopWidth) + parseFloat(borderBottomWidth)
+      textarea.style.height = `${Math.ceil(textarea.scrollHeight + border) + 1}px`
+    }
+    resize()
+    if (typeof ResizeObserver === 'undefined') return
+    let width = textarea.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (width === textarea.clientWidth) return
+      width = textarea.clientWidth
+      resize()
+    })
+    observer.observe(textarea)
+    return () => observer.disconnect()
+  }, [editingProjectName, projectDescriptionDraft, project.description, sidebarCollapsed])
 
   useEffect(() => {
     if (!initial.settings.general.checkForUpdates) return
@@ -877,8 +891,29 @@ function App() {
       <main className={`workspace${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
         <aside className="sidebar" id="route-sidebar">
           <div className={`sidebar-heading ${editingProjectName ? 'editing' : ''}`}>
-            <div>
+            <div className="sidebar-heading-bar">
               <span className="eyebrow">Projekt</span>
+              <button
+                className="icon-button panel-toggle sidebar-collapse-toggle"
+                type="button"
+                title={sidebarCollapsed ? 'Seitenleiste vergrößern' : 'Seitenleiste verkleinern'}
+                aria-label={sidebarCollapsed ? 'Seitenleiste vergrößern' : 'Seitenleiste verkleinern'}
+                aria-expanded={!sidebarCollapsed}
+                aria-controls="route-sidebar"
+                disabled={editingProjectName}
+                onClick={() => {
+                  setOpenRouteMenu(null)
+                  setSidebarCollapsed((collapsed) => !collapsed)
+                }}
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <rect x="1.5" y="2.5" width="13" height="11" rx="1.4" />
+                  <path d="M5.5 2.5v11" />
+                  <path d={sidebarCollapsed ? 'm8.6 6 2 2-2 2' : 'm10.6 6-2 2 2 2'} />
+                </svg>
+              </button>
+            </div>
+            <div>
               <div className="project-title-row">
                 {editingProjectName ? (
                   <input
@@ -956,25 +991,6 @@ function App() {
                   </button>
                 </div>
               )}
-            </div>
-            <div className="sidebar-heading-actions">
-              <button
-                className="icon-button sidebar-collapse-toggle"
-                type="button"
-                title={sidebarCollapsed ? 'Seitenleiste vergrößern' : 'Seitenleiste verkleinern'}
-                aria-label={sidebarCollapsed ? 'Seitenleiste vergrößern' : 'Seitenleiste verkleinern'}
-                aria-expanded={!sidebarCollapsed}
-                aria-controls="route-sidebar"
-                disabled={editingProjectName}
-                onClick={() => {
-                  setOpenRouteMenu(null)
-                  setSidebarCollapsed((collapsed) => !collapsed)
-                }}
-              >
-                <svg viewBox="0 0 16 16" aria-hidden="true">
-                  <path d={sidebarCollapsed ? 'm6 3 5 5-5 5' : 'm10 3-5 5 5 5'} />
-                </svg>
-              </button>
             </div>
           </div>
 

@@ -187,7 +187,7 @@ export function ElevationProfile({ activeRoute, profile, profilePointDetails: po
             }}
           >
               <button
-                className="inspector-close"
+                className="icon-button panel-toggle inspector-close"
                 type="button"
                 onClick={() => {
                   if (elevationExpanded) controls.changeRange(null)
@@ -197,11 +197,11 @@ export function ElevationProfile({ activeRoute, profile, profilePointDetails: po
                 title={elevationExpanded ? 'Höhenprofil schließen' : 'Höhenprofil ausklappen'}
                 aria-label={elevationExpanded ? 'Höhenprofil schließen' : 'Höhenprofil ausklappen'}
               >
-                {elevationExpanded ? '×' : (
-                  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-                    <path d="M 3 10 L 8 5 L 13 10" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                )}
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <rect x="1.5" y="2.5" width="13" height="11" rx="1.4" />
+                  <path d="M1.5 9.7h13" />
+                  <path d={elevationExpanded ? 'm6 5.3 2 2 2-2' : 'm6 7.3 2-2 2 2'} />
+                </svg>
               </button>
             <div className="inspector-main">
               <div className="inspector-title-row">

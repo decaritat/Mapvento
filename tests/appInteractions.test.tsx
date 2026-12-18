@@ -1889,15 +1889,22 @@ describe('application interactions', () => {
       const createRoute = button(container, 'Neue Route erstellen oder GPX importieren')
       expect(createRoute.closest('.route-list-section')?.querySelector('h2')?.textContent).toBe('Routen')
       expect(createRoute.querySelector('svg')).not.toBeNull()
-      expect(button(container, 'Seitenleiste verkleinern').querySelector('svg')).not.toBeNull()
+      const sidebarToggle = button(container, 'Seitenleiste verkleinern')
+      expect(sidebarToggle.querySelector('svg')).not.toBeNull()
+      expect(sidebarToggle.parentElement?.textContent).toBe('Projekt')
       expect(
         container.querySelector('.sidebar-heading [aria-label="Neue Route erstellen oder GPX importieren"]'),
       ).toBeNull()
 
       const routeName = initialProject.routes[0].name
-      await act(async () => button(container, 'Seitenleiste verkleinern').click())
+      await act(async () => {
+        sidebarToggle.focus()
+        sidebarToggle.click()
+      })
       expect(workspace.classList.contains('sidebar-collapsed')).toBe(true)
-      expect(button(container, 'Seitenleiste vergrößern').getAttribute('aria-expanded')).toBe('false')
+      expect(button(container, 'Seitenleiste vergrößern')).toBe(sidebarToggle)
+      expect(sidebarToggle.getAttribute('aria-expanded')).toBe('false')
+      expect(document.activeElement).toBe(sidebarToggle)
 
       const routeActions = button(container, `Aktionen für ${routeName}`)
       await act(async () => routeActions.click())

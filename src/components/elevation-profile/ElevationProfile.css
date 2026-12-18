@@ -54,23 +54,6 @@
   top: 12px;
   right: 24px;
   z-index: 3;
-  display: grid;
-  width: 26px;
-  height: 26px;
-  place-items: center;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--muted);
-  background: transparent;
-  font-size: 18px;
-  line-height: 1;
-}
-
-.inspector-close:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.04);
 }
 
 .inspector-close:focus-visible {
