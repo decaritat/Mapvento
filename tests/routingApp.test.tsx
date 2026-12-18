@@ -4,7 +4,7 @@ import L from 'leaflet'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/app/App'
 import { initialProject } from '../src/domain/project'
-import { importStoredProject } from './projectTestHelpers'
+import { importProjectFixture } from './projectTestHelpers'
 
 describe('routing and route properties in the app', () => {
   afterEach(() => {
@@ -82,7 +82,6 @@ describe('routing and route properties in the app', () => {
           routingState: 'idle',
         }],
       }
-      localStorage.setItem('mapvento-project', JSON.stringify(saved))
       let finish!: (response: Response) => void
       let signal!: AbortSignal
       const fetchMock = vi.fn((_url: string, options: RequestInit) =>
@@ -99,7 +98,7 @@ describe('routing and route properties in the app', () => {
 
       try {
         await act(async () => root.render(<App />))
-        await importStoredProject(container)
+        await importProjectFixture(container, saved)
         expect(fetchMock).toHaveBeenCalledOnce()
         expect(container.textContent).toContain('Route wird berechnet')
 
@@ -150,10 +149,10 @@ describe('routing and route properties in the app', () => {
       ],
       routingState: 'idle',
     }
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       routes: [route, { ...route, id: 'other', name: 'Other' }],
-    }))
+    }
     const requests: Array<{ resolve: (value: Response) => void; reject: (error: Error) => void }> = []
     const fetchMock = vi.fn(() => new Promise<Response>((resolve, reject) => {
       requests.push({ resolve, reject })
@@ -168,7 +167,7 @@ describe('routing and route properties in the app', () => {
 
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       expect(requests).toHaveLength(2)
       await act(async () => requests[0].reject(new TypeError('network')))
       expect(container.textContent).toContain('Routing fehlgeschlagen')
@@ -203,7 +202,6 @@ describe('routing and route properties in the app', () => {
         routingState: 'idle',
       }],
     }
-    localStorage.setItem('mapvento-project', JSON.stringify(saved))
     const requests: Array<{ resolve: (value: Response) => void; reject: (error: Error) => void }> = []
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve, reject) => {
       requests.push({ resolve, reject })
@@ -217,7 +215,7 @@ describe('routing and route properties in the app', () => {
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, saved)
       expect(requests).toHaveLength(2)
       await act(async () => requests[0].resolve(response([[13, 52], [14, 53]])))
       await act(async () => requests[1].reject(new TypeError('network')))

@@ -287,17 +287,3 @@ export function normalizeProject(value: unknown, onLayerFallback?: (message: str
   if (warnings.length) onLayerFallback?.(warnings.join(' '))
   return project
 }
-
-export function readInitialProject(
-  storage: Pick<Storage, 'getItem'> = localStorage,
-  onLayerFallback?: (message: string) => void,
-): ProjectFile {
-  try {
-    const saved = storage.getItem('mapvento-project')
-    if (!saved) return initialProject
-    return normalizeProject(JSON.parse(saved), onLayerFallback)
-  } catch (error) {
-    console.warn('Gespeichertes Projekt konnte nicht geladen werden.', error)
-    return initialProject
-  }
-}

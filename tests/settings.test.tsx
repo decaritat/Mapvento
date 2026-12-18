@@ -10,7 +10,7 @@ import { RouteEditor } from '../src/components/routes/RouteEditor'
 import { SettingsDialog } from '../src/components/settings/SettingsDialog'
 import * as applicationLogging from '../src/integrations/desktop/applicationLogging'
 import { tileDiagnostics } from '../src/integrations/map/tileDiagnostics'
-import { importStoredProject } from './projectTestHelpers'
+import { importProjectFixture } from './projectTestHelpers'
 
 function button(root: ParentNode, text: string) {
   const found = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((item) => item.textContent?.trim() === text)
@@ -184,7 +184,6 @@ describe('settings and units', () => {
       nodes: [{ id: 'a', coordinate: [0, 0] }, { id: 'b', coordinate: [0.00005, 0] }],
       geometry: [[0, 0], [0.00005, 0]], elevations: [1000, 1200],
     }
-    localStorage.setItem('mapvento-project', JSON.stringify({ ...initialProject, routes: [route] }))
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
@@ -192,7 +191,7 @@ describe('settings and units', () => {
       await act(async () => root.render(<App />))
       expect(container.querySelector('.leaflet-bottom.leaflet-left .leaflet-control-scale')).not.toBeNull()
       expect(container.querySelector('.north-arrow-control')).toBeNull()
-      await importStoredProject(container)
+      await importProjectFixture(container, { ...initialProject, routes: [route] })
       await click(container.querySelector<HTMLButtonElement>('[aria-label^="Höhenprofil ausklappen"]')!)
       const labels = Array.from(container.querySelectorAll('.elevation-axis-label-x'), (item) => item.textContent)
       expect(labels).toContain('0')
@@ -298,13 +297,12 @@ describe('settings and units', () => {
       geometry: [[0, 0], [0.01, 0], [0.02, 0]], elevations: [100, 150, 120],
       timestamps: ['2020-01-01T00:00:00Z', null, '2020-01-01T01:30:00Z'],
     }
-    localStorage.setItem('mapvento-project', JSON.stringify({ ...initialProject, routes: [route] }))
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, { ...initialProject, routes: [route] })
       await openSettings(container)
       await click(button(document, 'Start'))
       const position = document.querySelector<HTMLElement>('[aria-labelledby="settings-position-title"]')!
@@ -363,13 +361,12 @@ describe('settings and units', () => {
       geometry: [[0, 0], [0.02, 0]], elevations: [100, 120],
       timestamps: ['2020-01-01T00:00:00Z', '2020-01-01T06:42:00Z'],
     }
-    localStorage.setItem('mapvento-project', JSON.stringify({ ...initialProject, routes: [route] }))
     const container = document.createElement('div')
     document.body.append(container)
     let root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, { ...initialProject, routes: [route] })
       await openSettings(container)
       await click(button(document, 'Einheiten'))
       await select('Dauer', 'clock')
@@ -385,7 +382,7 @@ describe('settings and units', () => {
       await act(async () => root.unmount())
       root = createRoot(container)
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, { ...initialProject, routes: [route] })
       expect(container.querySelector('.route-card-stats')?.textContent).toContain('6:42')
       expect(readSettings(localStorage).settings.units.duration).toBe('clock')
     } finally { await act(async () => root.unmount()); container.remove() }

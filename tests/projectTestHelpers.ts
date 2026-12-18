@@ -1,8 +1,6 @@
 import { act } from 'react'
 
-export async function importStoredProject(container: ParentNode) {
-  const project = localStorage.getItem('mapvento-project')
-  if (!project) throw new Error('Stored project fixture is missing')
+export async function importProjectFixture(container: ParentNode, project: object) {
   const menuButton = container.querySelector<HTMLButtonElement>('[aria-label="Hauptmenü"]')
   if (!menuButton) throw new Error('Project menu button is missing')
   await act(async () => menuButton.click())
@@ -14,7 +12,7 @@ export async function importStoredProject(container: ParentNode) {
   if (!input) throw new Error('Project import input is missing')
   Object.defineProperty(input, 'files', {
     configurable: true,
-    value: [{ text: async () => project }],
+    value: [{ text: async () => JSON.stringify(project) }],
   })
   await act(async () => {
     input.dispatchEvent(new Event('change', { bubbles: true }))

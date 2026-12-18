@@ -6,7 +6,7 @@ import App from '../src/app/App'
 import { initialProject } from '../src/domain/project'
 import { tileCache } from '../src/integrations/map/tileCache'
 import { placesCache } from '../src/features/osm-places/placesCache'
-import { importStoredProject } from './projectTestHelpers'
+import { importProjectFixture } from './projectTestHelpers'
 
 function button(container: ParentNode, label: string) {
   const result = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
@@ -429,7 +429,7 @@ describe('application interactions', () => {
   it('renders inactive routes according to their visibility and labels the next action', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       routes: [
         initialProject.routes[0],
@@ -443,14 +443,14 @@ describe('application interactions', () => {
           routingState: 'ready',
         },
       ],
-    }))
+    }
     const mapSpy = vi.spyOn(L, 'map')
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       const map = mapSpy.mock.results[0].value
       const line = () => {
         let result: L.Polyline | undefined
@@ -487,7 +487,7 @@ describe('application interactions', () => {
   it('lets map interactions pass through inactive routes and restores their interactions on selection', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       routes: [
         {
@@ -506,14 +506,14 @@ describe('application interactions', () => {
           routingState: 'ready',
         },
       ],
-    }))
+    }
     const mapSpy = vi.spyOn(L, 'map')
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       const map = mapSpy.mock.results[0].value
       const markerAt = (lat: number, lng: number) => {
         let result: L.Marker | undefined
@@ -597,8 +597,9 @@ describe('application interactions', () => {
       disconnect() {}
     })
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    const write = vi.fn<(content: string) => Promise<void>>().mockResolvedValue(undefined)
     vi.stubGlobal('showSaveFilePicker', vi.fn().mockResolvedValue({
-      createWritable: async () => ({ write: async () => {}, close: async () => {} }),
+      createWritable: async () => ({ write, close: async () => {} }),
     }))
     const route = {
       ...initialProject.routes[0],
@@ -609,18 +610,18 @@ describe('application interactions', () => {
       color: '#123456',
     }
     const otherRoute = { ...route, id: 'other', name: 'Andere', editable: false }
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       routes: [route, otherRoute],
       points: [{ id: 'poi', name: 'POI', description: '', source: 'poi', coordinate: [10.5, 50.5] }],
-    }))
+    }
     const mapSpy = vi.spyOn(L, 'map')
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       const map = mapSpy.mock.results[0].value
       const fitBounds = vi.spyOn(map, 'fitBounds').mockReturnValue(map)
       await act(async () => button(container, 'Andere zentrieren und vollständig einpassen').click())
@@ -667,7 +668,7 @@ describe('application interactions', () => {
       expect(fitBounds).toHaveBeenCalledTimes(2)
       expect(container.querySelector('.route-card.selected')?.textContent).toContain('Teststrecke')
       await headerAction(container, 'Projekt speichern')
-      const saved = JSON.parse(localStorage.getItem('mapvento-project')!)
+      const saved = JSON.parse(write.mock.calls[0][0])
       expect(saved.routes[0].visibility).toBe('hidden')
       expect(saved.routes[0].nodes).toHaveLength(3)
 
@@ -832,7 +833,7 @@ describe('application interactions', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       routes: [{
         ...initialProject.routes[0],
@@ -841,13 +842,13 @@ describe('application interactions', () => {
         elevations: [100, 200],
         routingState: 'ready',
       }],
-    }))
+    }
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       await act(async () => button(container, 'Höhenprofil ausklappen: Interaktives Profil mit Höhen- und Distanzanalyse öffnen').click())
       const marker = () => container.querySelector<HTMLElement>('.route-node.end')!.closest<HTMLElement>('.leaflet-marker-icon')!
       const clickMarker = async () => {
@@ -878,7 +879,7 @@ describe('application interactions', () => {
   it('shows a non-interactive insertion cursor while hovering an editable route line', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       routes: [{
         ...initialProject.routes[0],
@@ -886,14 +887,14 @@ describe('application interactions', () => {
         geometry: [[13, 52], [14, 53]],
         routingState: 'ready',
       }],
-    }))
+    }
     const mapSpy = vi.spyOn(L, 'map')
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       const map = mapSpy.mock.results[0].value
       let line: L.Polyline | undefined
       map.eachLayer((layer: L.Layer) => {
@@ -930,7 +931,7 @@ describe('application interactions', () => {
   it('clears route-node focus when the map moves, a node is added, Escape is pressed, a tool changes, or the node is clicked again', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       routes: [{
         ...initialProject.routes[0],
@@ -938,14 +939,14 @@ describe('application interactions', () => {
         geometry: [[13, 52], [14, 53]],
         routingState: 'ready',
       }],
-    }))
+    }
     const mapSpy = vi.spyOn(L, 'map')
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       const map = mapSpy.mock.results[0].value
       const focusEndNode = async () => {
         const node = container.querySelector<HTMLElement>('.route-node.end')!
@@ -1003,7 +1004,6 @@ describe('application interactions', () => {
         routingState: 'ready',
       }],
     }
-    localStorage.setItem('mapvento-project', JSON.stringify(saved))
     const mapSpy = vi.spyOn(L, 'map')
     const write = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('showSaveFilePicker', vi.fn().mockResolvedValue({
@@ -1014,7 +1014,7 @@ describe('application interactions', () => {
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, saved)
       const map = mapSpy.mock.results[0].value
       let line: L.Polyline | undefined
       map.eachLayer((layer: L.Layer) => {
@@ -1054,7 +1054,7 @@ describe('application interactions', () => {
   it('switches segment tools, inserts with the active tool and changes a node mode', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       routes: [{
         ...initialProject.routes[0],
@@ -1062,7 +1062,7 @@ describe('application interactions', () => {
         geometry: [[13, 52], [14, 53]],
         routingState: 'ready',
       }],
-    }))
+    }
     const mapSpy = vi.spyOn(L, 'map')
     const write = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('showSaveFilePicker', vi.fn().mockResolvedValue({
@@ -1073,7 +1073,7 @@ describe('application interactions', () => {
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       const map = mapSpy.mock.results[0].value
       await act(async () => button(container, 'Gerade Linie').click())
       await act(async () => map.fire('click', {
@@ -1155,7 +1155,7 @@ describe('application interactions', () => {
     async (tool) => {
       vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
       vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
-      localStorage.setItem('mapvento-project', JSON.stringify({
+      const projectFixture = {
         ...initialProject,
         routes: [{
           ...initialProject.routes[0],
@@ -1163,14 +1163,14 @@ describe('application interactions', () => {
           geometry: [[13, 52], [14, 53]],
           routingState: 'ready',
         }],
-      }))
+      }
       const mapSpy = vi.spyOn(L, 'map')
       const container = document.createElement('div')
       document.body.append(container)
       const root = createRoot(container)
       try {
         await act(async () => root.render(<App />))
-        await importStoredProject(container)
+        await importProjectFixture(container, projectFixture)
         const map = mapSpy.mock.results[0].value
         await act(async () => button(container, tool).click())
         let marker: L.Marker | undefined
@@ -1202,7 +1202,7 @@ describe('application interactions', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('scrollTo', vi.fn())
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       routes: [{
         ...initialProject.routes[0],
@@ -1210,14 +1210,14 @@ describe('application interactions', () => {
         geometry: [[13, 52], [14, 53]],
         routingState: 'ready',
       }],
-    }))
+    }
     const mapSpy = vi.spyOn(L, 'map')
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       const map = mapSpy.mock.results[0].value
       const markerAt = (longitude: number) => {
         let marker: L.Marker | undefined
@@ -1273,14 +1273,14 @@ describe('application interactions', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('scrollTo', vi.fn())
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       routes: [{
         ...initialProject.routes[0],
         nodes: [{ id: 'one', coordinate: [13, 52] }, { id: 'two', coordinate: [14, 53] }],
         geometry: [[13, 52], [14, 53]], routingState: 'ready',
       }],
-    }))
+    }
     const mapSpy = vi.spyOn(L, 'map')
     const write = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('showSaveFilePicker', vi.fn().mockResolvedValue({
@@ -1291,7 +1291,7 @@ describe('application interactions', () => {
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       const map = mapSpy.mock.results[0].value
       let marker: L.Marker | undefined
       map.eachLayer((layer: L.Layer) => {
@@ -1347,21 +1347,21 @@ describe('application interactions', () => {
   it('cancels a route-line drag with Escape and suppresses its release click', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       routes: [{
         ...initialProject.routes[0],
         nodes: [{ id: 'one', coordinate: [13, 52] }, { id: 'two', coordinate: [14, 53] }],
         geometry: [[13, 52], [14, 53]], routingState: 'ready',
       }],
-    }))
+    }
     const mapSpy = vi.spyOn(L, 'map')
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       const map = mapSpy.mock.results[0].value
       let line: L.Polyline | undefined
       map.eachLayer((layer: L.Layer) => {
@@ -1402,7 +1402,7 @@ describe('application interactions', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       mapOverlayIds: ['waymarked-hiking'],
       routes: [{
@@ -1416,7 +1416,7 @@ describe('application interactions', () => {
         geometry: [[0, 0], [2.5, 2], [1, 0], [2, 0], [3, 0]],
         routingState: 'ready',
       }],
-    }))
+    }
     const mapSpy = vi.spyOn(L, 'map')
     const write = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('showSaveFilePicker', vi.fn().mockResolvedValue({
@@ -1427,7 +1427,7 @@ describe('application interactions', () => {
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       const map = mapSpy.mock.results[0].value
       vi.spyOn(map.getContainer(), 'getBoundingClientRect').mockReturnValue({
         left: 0, top: 0, right: 500, bottom: 500, width: 500, height: 500, x: 0, y: 0,
@@ -1493,7 +1493,7 @@ describe('application interactions', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       mapOverlayIds: ['waymarked-hiking'],
       routes: [{
@@ -1502,14 +1502,14 @@ describe('application interactions', () => {
         geometry: [[13, 52], [14, 53]],
         routingState: 'ready',
       }],
-    }))
+    }
     const mapSpy = vi.spyOn(L, 'map')
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       const map = mapSpy.mock.results[0].value
       let line: L.Polyline | undefined
       map.eachLayer((layer: L.Layer) => {
@@ -1531,7 +1531,7 @@ describe('application interactions', () => {
 
   it('restores map dragging when a line drag is interrupted by opening the editor', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       routes: [{
         ...initialProject.routes[0],
@@ -1539,14 +1539,14 @@ describe('application interactions', () => {
         geometry: [[13, 52], [14, 53]],
         routingState: 'ready',
       }],
-    }))
+    }
     const mapSpy = vi.spyOn(L, 'map')
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       const map = mapSpy.mock.results[0].value
       let line: L.Polyline | undefined
       map.eachLayer((layer: L.Layer) => {
@@ -1582,7 +1582,7 @@ describe('application interactions', () => {
 
   it('cancels a line drag on window blur and cleans up an active drag on unmount', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       routes: [{
         ...initialProject.routes[0],
@@ -1590,7 +1590,7 @@ describe('application interactions', () => {
         geometry: [[13, 52], [14, 53]],
         routingState: 'ready',
       }],
-    }))
+    }
     const mapSpy = vi.spyOn(L, 'map')
     const container = document.createElement('div')
     document.body.append(container)
@@ -1598,7 +1598,7 @@ describe('application interactions', () => {
     let unmounted = false
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       const map = mapSpy.mock.results[0].value
       let line: L.Polyline | undefined
       map.eachLayer((layer: L.Layer) => {
@@ -1634,7 +1634,7 @@ describe('application interactions', () => {
 
   it('does not insert a waypoint when a drag ends outside the map', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-    localStorage.setItem('mapvento-project', JSON.stringify({
+    const projectFixture = {
       ...initialProject,
       routes: [{
         ...initialProject.routes[0],
@@ -1642,14 +1642,14 @@ describe('application interactions', () => {
         geometry: [[13, 52], [14, 53]],
         routingState: 'ready',
       }],
-    }))
+    }
     const mapSpy = vi.spyOn(L, 'map')
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, projectFixture)
       const map = mapSpy.mock.results[0].value
       vi.spyOn(map.getContainer(), 'getBoundingClientRect').mockReturnValue({
         left: 0, top: 0, right: 200, bottom: 200, width: 200, height: 200, x: 0, y: 0,
@@ -2040,13 +2040,12 @@ describe('application interactions', () => {
     const mapSpy = vi.spyOn(L, 'map')
     const tiles = vi.spyOn(L, 'tileLayer')
     const removeMap = vi.spyOn(L.Map.prototype, 'remove')
-    localStorage.setItem('mapvento-project', JSON.stringify({ ...initialProject, mapLayerId: 'opentopomap' }))
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, { ...initialProject, mapLayerId: 'opentopomap' })
       expect(tiles.mock.calls.at(-1)?.[0]).toContain('opentopomap.org')
       const map = mapSpy.mock.results[0].value
       const initialTiles = tiles.mock.results.at(-1)!.value
@@ -2230,11 +2229,10 @@ describe('application interactions', () => {
       expect(trigger.getAttribute('aria-expanded')).toBe('false')
       expect(document.activeElement).toBe(trigger)
       await act(async () => root.unmount())
-      localStorage.setItem('mapvento-project', JSON.stringify(saved))
       const restored = createRoot(container)
       try {
         await act(async () => restored.render(<App />))
-        await importStoredProject(container)
+        await importProjectFixture(container, saved)
         await act(async () => button(container, 'Kartenlayer auswählen').click())
         expect(Array.from(container.querySelectorAll<HTMLInputElement>('.map-layer-panel input[type="checkbox"]'))
           .map((input) => input.checked)).toEqual([true, true])
@@ -2407,13 +2405,12 @@ describe('application interactions', () => {
       geometry: [[13, 52], [13, 52.1]], elevations: [100, 300], routingState: 'ready',
       timestamps: ['2026-01-01T10:00:00Z', '2026-01-01T11:00:00Z'],
     }
-    localStorage.setItem('mapvento-project', JSON.stringify({ ...initialProject, routes: [route] }))
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, { ...initialProject, routes: [route] })
       await act(async () => button(container, 'Höhenprofil ausklappen').click())
       const map: L.Map = mapSpy.mock.results[0].value
       const chart = container.querySelector<SVGElement>('.elevation-chart')!
@@ -2509,13 +2506,12 @@ describe('application interactions', () => {
       geometry: [[13, 52], [13, 52.05], [13, 52.1]], routingState: 'ready',
     }
     const other = { ...route, id: 'other', name: 'Rückweg', color: '#00aaff' }
-    localStorage.setItem('mapvento-project', JSON.stringify({ ...initialProject, routes: [route, other] }))
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, { ...initialProject, routes: [route, other] })
       await act(async () => button(container, 'Höhenprofil ausklappen').click())
       const chart = container.querySelector<SVGElement>('.elevation-chart')!
       await act(async () => { chart.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Home' })) })
@@ -2567,13 +2563,12 @@ describe('application interactions', () => {
       elevations: [100, 200],
       routingState: 'ready',
     }
-    localStorage.setItem('mapvento-project', JSON.stringify({ ...initialProject, routes: [route] }))
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await importStoredProject(container)
+      await importProjectFixture(container, { ...initialProject, routes: [route] })
       await act(async () => button(container, 'Höhenprofil ausklappen: Interaktives Profil mit Höhen- und Distanzanalyse öffnen').click())
       const chart = container.querySelector<SVGElement>('.elevation-chart')!
       const axisLabels = [...container.querySelectorAll<HTMLElement>('.elevation-axis-label-x')]
@@ -2703,8 +2698,7 @@ describe('application interactions', () => {
         nodes: [{ id: 'one', coordinate: [13, 52] }],
         elevations: [100],
       }
-      localStorage.setItem('mapvento-project', JSON.stringify({ ...initialProject, routes: [single] }))
-      await importStoredProject(container)
+      await importProjectFixture(container, { ...initialProject, routes: [single] })
       expect(container.querySelector('.route-card-stats')?.textContent).toContain('– km')
       expect(container.querySelector('.metric-grid')?.textContent).toContain('– m')
       expect(container.querySelector('[role="slider"]')).toBeNull()
@@ -2714,8 +2708,7 @@ describe('application interactions', () => {
         nodes: [{ id: 'one', coordinate: [13, 52] }, { id: 'two', coordinate: [14, 53] }],
         geometry: [[13, 52], [14, 53]], routingState: 'ready',
       }
-      localStorage.setItem('mapvento-project', JSON.stringify({ ...initialProject, routes: [route] }))
-      await importStoredProject(container)
+      await importProjectFixture(container, { ...initialProject, routes: [route] })
       expect(container.querySelector('.route-card-stats')?.textContent).toContain('ca.')
       expect(container.querySelector('.metric-grid')?.textContent).toContain('ca.')
       expect(container.textContent).toContain('Keine vollständigen Höhenwerte vorhanden. Das Profil verwendet synthetische Ersatzwerte.')

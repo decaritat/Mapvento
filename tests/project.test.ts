@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { parseGpx } from '../src/domain/gpx'
 import { DEFAULT_LAYER_ID, layers, overlayLayers } from '../src/domain/mapLayers'
-import { initialProject, normalizeProject, readInitialProject } from '../src/domain/project'
+import { initialProject, normalizeProject } from '../src/domain/project'
 import { POI_ICON_IDS } from '../src/domain/poiIconIds'
 
 const route = {
@@ -190,11 +190,8 @@ describe('project validation', () => {
       expect(roundTrip(normalizeProject(saved, onLayerFallback))).toEqual(roundTrip({ ...saved, mapLayerId: DEFAULT_LAYER_ID }))
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('retired-layer'))
       expect(onLayerFallback).toHaveBeenCalledWith(expect.stringContaining('OpenStreetMap Carto'))
-      expect(roundTrip(readInitialProject({ getItem: () => JSON.stringify(saved) }, onLayerFallback)))
-        .toEqual(roundTrip({ ...saved, mapLayerId: DEFAULT_LAYER_ID }))
-      expect(onLayerFallback).toHaveBeenCalledTimes(2)
       expect(() => normalizeProject({ ...saved, name: null }, onLayerFallback)).toThrow('Ungültiges Projekt')
-      expect(onLayerFallback).toHaveBeenCalledTimes(2)
+      expect(onLayerFallback).toHaveBeenCalledOnce()
     } finally {
       warn.mockRestore()
     }
@@ -342,20 +339,5 @@ describe('project validation', () => {
       ...saved,
       routes: [{ ...saved.routes[0], elevations: [10, 20] }],
     })).toThrow('Ungültiges Projekt')
-  })
-
-  it('falls back safely when storage is empty, malformed, invalid, or inaccessible', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    try {
-      expect(readInitialProject({ getItem: () => null })).toBe(initialProject)
-      expect(readInitialProject({ getItem: () => '{' })).toBe(initialProject)
-      expect(readInitialProject({ getItem: () => JSON.stringify({ ...project, routes: ['broken'] }) })).toBe(initialProject)
-      expect(readInitialProject({ getItem: () => JSON.stringify({ ...project, mapLayerId: null }) })).toBe(initialProject)
-      expect(readInitialProject({ getItem: () => { throw new Error('Storage unavailable') } })).toBe(initialProject)
-      expect(warn).toHaveBeenCalledTimes(4)
-      expect(roundTrip(readInitialProject({ getItem: () => JSON.stringify(project) }))).toEqual(project)
-    } finally {
-      warn.mockRestore()
-    }
   })
 })

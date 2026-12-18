@@ -74,23 +74,23 @@ describe('new project', () => {
 
   it('starts with the standard empty project instead of restoring the last project', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-    const savedProject = {
-      ...initialProject,
-      name: 'Letztes Projekt',
-      routes: [{
-        ...initialProject.routes[0],
-        nodes: [{ id: 'one', coordinate: [13, 52] }, { id: 'two', coordinate: [14, 53] }],
-      }],
-    }
-    localStorage.setItem('mapvento-project', JSON.stringify(savedProject))
+    const write = vi.fn<(content: string) => Promise<void>>().mockResolvedValue(undefined)
+    vi.stubGlobal('showSaveFilePicker', vi.fn().mockResolvedValue({
+      createWritable: async () => ({ write, close: async () => {} }),
+    }))
     const container = document.createElement('div')
     document.body.append(container)
-    const root = createRoot(container)
+    let root = createRoot(container)
     try {
+      await act(async () => root.render(<App />))
+      await changeName(container, 'Letztes Projekt')
+      await action(container, 'Projekt speichern')
+      expect(JSON.parse(write.mock.calls[0][0]).name).toBe('Letztes Projekt')
+      await act(async () => root.unmount())
+      root = createRoot(container)
       await act(async () => root.render(<App />))
       expect(container.querySelector('[aria-label="Projektname"]')?.textContent).toBe(initialProject.name)
       expect(container.querySelectorAll('.route-node')).toHaveLength(0)
-      expect(localStorage.getItem('mapvento-project')).toBe(JSON.stringify(savedProject))
     } finally {
       await act(async () => root.unmount())
       container.remove()
@@ -105,6 +105,9 @@ describe('new project', () => {
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new DOMException('Storage blocked', 'QuotaExceededError')
+      })
       await action(container, 'Neues Projekt')
       expect(confirm).not.toHaveBeenCalled()
       await changeName(container, 'Geändert')
@@ -116,7 +119,7 @@ describe('new project', () => {
       await action(container, 'Neues Projekt')
       await chooseProjectChange(container, 'discard')
       expect(container.querySelector('[aria-label="Projektname"]')?.textContent).toBe(initialProject.name)
-      expect(JSON.parse(localStorage.getItem('mapvento-project')!)).toEqual(initialProject)
+      expect(container.textContent).toContain('Neues Projekt geöffnet.')
     } finally {
       await act(async () => root.unmount())
       container.remove()
@@ -193,7 +196,7 @@ describe('new project', () => {
 
   it('keeps current work when the replacement file picker is cancelled', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-    vi.stubGlobal('showOpenFilePicker', vi.fn().mockResolvedValue(null))
+    vi.stubGlobal('showOpenFilePicker', vi.fn().mockRejectedValue(new DOMException('cancelled', 'AbortError')))
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
@@ -204,6 +207,8 @@ describe('new project', () => {
       await chooseProjectChange(container, 'discard')
       expect(container.querySelector('[aria-label="Projektname"]')?.textContent).toBe('Behalten')
       expect(container.textContent).not.toContain('Projekt geöffnet.')
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts="Control+Z"]')!.click())
+      expect(container.querySelector('[aria-label="Projektname"]')?.textContent).toBe(initialProject.name)
     } finally {
       await act(async () => root.unmount())
       container.remove()
@@ -351,10 +356,12 @@ describe('new project', () => {
     }
   })
 
-  it('saves under a new browser handle and uses it for subsequent saves', async () => {
+  it('reuses the Save As handle despite blocked storage and only marks the written snapshot as saved', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const oldWrite = vi.fn().mockResolvedValue(undefined)
+    let finishWrite!: () => void
     const newWrite = vi.fn().mockResolvedValue(undefined)
+      .mockImplementationOnce(() => new Promise<void>((resolve) => { finishWrite = resolve }))
     const oldHandle = {
       getFile: async () => ({ text: async () => JSON.stringify(initialProject) }),
       createWritable: async () => ({ write: oldWrite, close: async () => {} }),
@@ -369,14 +376,28 @@ describe('new project', () => {
     try {
       await act(async () => root.render(<App />))
       await action(container, 'Projekt öffnen')
-      await changeName(container, 'Entwurf', false)
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new DOMException('Storage blocked', 'QuotaExceededError')
+      })
+      const dirty = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+      await changeName(container, 'Entwurf')
       await action(container, 'Projekt speichern unter')
       expect(picker).toHaveBeenCalledOnce()
       expect(JSON.parse(newWrite.mock.calls[0][0]).name).toBe('Entwurf')
+      await changeName(container, 'Spätere Änderung')
+      await act(async () => finishWrite())
+      expect(container.textContent).toContain('Projekt gespeichert.')
+      expect(dirty()).toBe(true)
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts="Control+Z"]')!.click())
+      expect(dirty()).toBe(false)
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts^="Control+Y"]')!.click())
+      expect(dirty()).toBe(true)
       await action(container, 'Projekt speichern')
       expect(picker).toHaveBeenCalledOnce()
       expect(newWrite).toHaveBeenCalledTimes(2)
+      expect(JSON.parse(newWrite.mock.calls[1][0]).name).toBe('Spätere Änderung')
       expect(oldWrite).not.toHaveBeenCalled()
+      expect(dirty()).toBe(false)
     } finally {
       await act(async () => root.unmount())
       container.remove()
@@ -446,7 +467,11 @@ describe('new project', () => {
         createWritable: async () => ({ write: oldWrite, close: async () => {} }),
       }
       vi.stubGlobal('showOpenFilePicker', vi.fn().mockResolvedValue([handle]))
-      vi.stubGlobal('showSaveFilePicker', vi.fn().mockRejectedValue(error))
+      const newWrite = vi.fn().mockResolvedValue(undefined)
+      const close = vi.fn().mockRejectedValue(error)
+      vi.stubGlobal('showSaveFilePicker', error.name === 'AbortError'
+        ? vi.fn().mockRejectedValue(error)
+        : vi.fn().mockResolvedValue({ createWritable: async () => ({ write: newWrite, close }) }))
       const container = document.createElement('div')
       document.body.append(container)
       const root = createRoot(container)
@@ -455,6 +480,13 @@ describe('new project', () => {
         await action(container, 'Projekt öffnen')
         await changeName(container, 'Geändert')
         await action(container, 'Projekt speichern unter')
+        if (error.name === 'AbortError') {
+          expect(container.textContent).toContain('Speichern abgebrochen.')
+        } else {
+          expect(newWrite).toHaveBeenCalledOnce()
+          expect(close).toHaveBeenCalledOnce()
+          expect(container.textContent).toContain('Projekt konnte nicht gespeichert werden:')
+        }
         await action(container, 'Neues Projekt')
         await chooseProjectChange(container, 'save')
         expect(oldWrite).toHaveBeenCalledOnce()
@@ -464,6 +496,28 @@ describe('new project', () => {
       }
     },
   )
+
+  it('only reports a started download and keeps unconfirmed changes unsaved', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:project')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<App />))
+      await changeName(container, 'Download')
+      await action(container, 'Projekt speichern')
+      expect(download).toHaveBeenCalledOnce()
+      expect(container.textContent).toContain('Projekt-Download gestartet.')
+      expect(container.textContent).not.toContain('Projekt gespeichert.')
+      expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false)
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
 
   it('does not replace changes made while the save dialog is open', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

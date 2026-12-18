@@ -185,8 +185,11 @@ points, the selected map layer, and selected overlays. Version 1 and 2 projects
 are migrated; segments without a stored mode follow paths, and version 1 routes
 are visible by default. Project data is
 validated and normalized at import boundaries; unsupported versions and
-invalid structures are rejected. Project save and open operations also write
-the current project to browser `localStorage` under `mapvento-project`.
+invalid structures are rejected. The app starts with a new project rather
+than restoring a browser copy. The file adapter confirms a successful
+write; only then does the app adopt the file reference and mark the written
+snapshot as saved. Edits made during the write remain unsaved. A browser
+download only confirms that the download started, not that a file was written.
 
 The app stores new-route defaults in `mapvento-settings`, outside project
 files and project history. Older settings without this category retain the
