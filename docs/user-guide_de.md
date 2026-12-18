@@ -536,7 +536,9 @@ Offline-Karte bietet Mapvento derzeit nicht.
   verfügbar sein.
 - **Dateiauswahl öffnet sich nicht:** Verwende die installierte Desktop-App
   oder öffne die Web-Version in einem Browser mit Dateizugriff. Je nach
-  Browser kann Mapvento stattdessen einen Download starten.
+  Browser kann Mapvento stattdessen einen Download starten. Prüfe, ob die
+  Datei im Downloadordner angekommen ist. Mapvento kann das nicht bestätigen
+  und betrachtet die Änderungen weiterhin als ungespeichert.
 - **Projekt nicht wiedergefunden:** Öffne die zuvor gespeicherte
   `.mapvento.json`-Datei über das Hauptmenü.
 

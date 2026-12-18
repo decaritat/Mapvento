@@ -449,7 +449,6 @@ describe('desktop header', () => {
       expect(savePicker).not.toHaveBeenCalled()
       expect(container.querySelector('[aria-label="Projektname"]')?.textContent).toBe('Geändert')
       expect(container.textContent).toContain('Dateidialog in dieser Umgebung nicht verfügbar.')
-      expect(localStorage.getItem('mapvento-project')).toBeNull()
     } finally {
       await act(async () => root.unmount())
       container.remove()

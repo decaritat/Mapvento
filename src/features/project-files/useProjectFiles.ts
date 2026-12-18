@@ -122,21 +122,24 @@ export function useProjectFiles({ project, activeRoute, replaceProject, editProj
     saving.current = true
     const generation = projectGeneration.current
     const previousPath = projectFile.current?.kind === 'desktop' ? projectFile.current.path : null
-    const serialized = JSON.stringify(projectToSave, null, 2)
     try {
+      const snapshot = JSON.stringify(projectToSave)
       const filename = `${projectToSave.name.toLowerCase().replaceAll(/[^a-z0-9]+/gi, '-') || 'projekt'}.mapvento.json`
-      const saved = await saveProjectFile(filename, serialized, projectFile.current, saveAs)
+      const saved = await saveProjectFile(filename, JSON.stringify(projectToSave, null, 2), projectFile.current, saveAs)
       if (projectGeneration.current !== generation) {
         reportProblem('Das gespeicherte Projekt ist nicht mehr geöffnet. Bitte das aktuelle Projekt erneut speichern.')
         return false
       }
-      localStorage.setItem('mapvento-project', serialized)
+      if (saved.downloadStarted) {
+        setNotice('Projekt-Download gestartet.')
+        return false
+      }
+      projectFile.current = saved.file
+      savedProject.current = snapshot
       if (saved.file?.kind === 'desktop' && saved.directory) {
         history.savedProject(previousPath, saved.file.path, saved.directory)
       }
-      projectFile.current = saved.file
-      savedProject.current = JSON.stringify(projectToSave)
-      setNotice(saved.downloadStarted ? 'Projekt-Download gestartet.' : 'Projekt gespeichert.')
+      setNotice('Projekt gespeichert.')
       return true
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
@@ -182,12 +185,6 @@ export function useProjectFiles({ project, activeRoute, replaceProject, editProj
     if (!await confirmBeforeReplace(projectToSave, isCurrent, ask)) return false
     pendingOpen.current = null
     const next = structuredClone(initialProject)
-    try {
-      localStorage.setItem('mapvento-project', JSON.stringify(next))
-    } catch (error) {
-      reportProblem(`Neues Projekt konnte nicht angelegt werden: ${String(error)}. Bitte Speicherzugriff prüfen und erneut versuchen.`)
-      return false
-    }
     projectFile.current = null
     history.resetUnsaved()
     projectGeneration.current += 1
@@ -256,7 +253,6 @@ export function useProjectFiles({ project, activeRoute, replaceProject, editProj
       let warning = ''
       const normalizedProject = normalizeProject(JSON.parse(content), (message) => { warning = message })
       const mapLayerId = normalizedProject.mapLayerId
-      localStorage.setItem('mapvento-project', JSON.stringify(normalizedProject))
       pendingOpen.current = null
       openRequest.current += 1
       projectGeneration.current += 1

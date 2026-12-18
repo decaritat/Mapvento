@@ -4,7 +4,7 @@ import L from 'leaflet'
 import { afterEach, expect, it, vi } from 'vitest'
 import App from '../src/app/App'
 import { initialProject } from '../src/domain/project'
-import { importStoredProject } from './projectTestHelpers'
+import { importProjectFixture } from './projectTestHelpers'
 
 afterEach(() => {
   localStorage.clear()
@@ -62,8 +62,7 @@ it('clears a measurement when a project is successfully opened', async () => {
     await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Entfernung messen"]')!.click())
     await act(async () => map.fire('click', { latlng: L.latLng(50, 10), originalEvent: new MouseEvent('click') }))
     expect(host.querySelector('.measurement-status')?.textContent).toContain('0 m')
-    localStorage.setItem('mapvento-project', JSON.stringify(initialProject))
-    await importStoredProject(host)
+    await importProjectFixture(host, initialProject)
     expect(host.querySelector('.measurement-status')?.textContent).toBe('')
   } finally {
     await act(async () => root.unmount())
