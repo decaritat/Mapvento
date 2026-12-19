@@ -438,7 +438,7 @@ describe('new project', () => {
     }
   })
 
-  it('does not save behind an open dialog when Ctrl+S is pressed', async () => {
+  it.each(['Einstellungen', 'Neues Projekt'])('does not save behind the %s dialog on Ctrl+S', async (dialog) => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const picker = vi.fn()
     vi.stubGlobal('showSaveFilePicker', picker)
@@ -447,7 +447,9 @@ describe('new project', () => {
     const root = createRoot(container)
     try {
       await act(async () => root.render(<App />))
-      await action(container, 'Einstellungen')
+      if (dialog === 'Neues Projekt') await changeName(container, 'Ungespeichertes Projekt')
+      await action(container, dialog)
+      expect(document.querySelector('[role="dialog"][aria-modal="true"]')).not.toBeNull()
       const shortcut = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true })
       await act(async () => window.dispatchEvent(shortcut))
       expect(shortcut.defaultPrevented).toBe(true)

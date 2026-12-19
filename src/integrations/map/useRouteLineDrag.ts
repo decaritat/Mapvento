@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react'
 import L from 'leaflet'
 import type { ToolMode } from '../../app/appTypes'
 import { projectCoordinate } from '../../domain/mapCoordinates'
+import { canInsertWaypoint } from '../../domain/routeEditing'
 import type { Coordinate, ProjectFile, RouteNode } from '../../domain/routeModel'
 
 export const routeLineDragPane = 'routeLineDrag'
@@ -30,14 +31,10 @@ type InsertionContext = Pick<Props, 'project' | 'projectGeneration' | 'toolMode'
 function isValidTarget(target: InsertionTarget, context: InsertionContext) {
   if (
     context.projectGeneration !== target.projectGeneration ||
-    context.project.activeRouteId !== target.routeId ||
     context.routePropertiesOpen ||
     (context.toolMode !== 'route' && context.toolMode !== 'straight')
   ) return false
-  const route = context.project.routes.find((item) => item.id === target.routeId)
-  return route?.editable === true && route.visibility !== 'hidden' && route.nodes.some((node, index) =>
-    node.id === target.neighbors[1] && route.nodes[index - 1]?.id === target.neighbors[0],
-  )
+  return canInsertWaypoint(context.project, target.routeId, target.neighbors)
 }
 
 export function useRouteLineDrag({

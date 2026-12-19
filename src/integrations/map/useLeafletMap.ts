@@ -39,6 +39,7 @@ type Props = {
   setCacheWarning: Dispatch<SetStateAction<string>>
   setSearchMessage: Dispatch<SetStateAction<string>>
   openPointEditor: (point: MapPoint, isNew: boolean, clientX: number, clientY: number) => void
+  appendNode: (routeId: string | undefined, coordinate: Coordinate) => boolean
   updateNode: (routeId: string, nodeId: string, coordinate: Coordinate) => boolean
   insertNodeAtCoordinate: (routeId: string, coordinate: Coordinate, neighbors: [string, string]) => void
 }
@@ -47,7 +48,7 @@ export function useLeafletMap({
   project, editProject, setDragging, activeRoute, layerId, start, units, placesDiagnostics, mapLayerRetry, toolMode, routePropertiesOpen, projectGeneration,
   mapHoveredPoint: hoveredProfilePoint, sectionCoordinates, selectedNode, contextMenu, setSelectedNode,
   setContextMenu, setErrorBanner, setNotice, setCacheWarning, setSearchMessage, openPointEditor,
-  updateNode, insertNodeAtCoordinate,
+  appendNode, updateNode, insertNodeAtCoordinate,
 }: Props) {
   const mapContainer = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -79,7 +80,7 @@ export function useLeafletMap({
     routePropertiesOpen,
     contextMenu,
     selectedNode,
-    editProject,
+    appendNode,
     setSelectedNode,
     setContextMenu,
     setNotice,

@@ -126,6 +126,13 @@ sampled great-circle arc and a start-point compass illustrating the azimuth.
 Measurements are cleared when the tool or project changes or when Escape is
 pressed.
 
+[`routeEditing.ts`](../src/domain/routeEditing.ts) applies waypoint appends,
+insertions, moves, deletions and incoming segment mode changes to the current
+active, visible, editable route. Rejected edits and no-ops leave the project
+unchanged. Accepted edits invalidate the route geometry while keeping cached
+results for unchanged routing segments. App supplies history labels and
+notifications; the Leaflet integration handles events, previews and focus.
+
 Route-line insertion gestures are owned by the Leaflet map integration, not
 the route line layers. At drag start they capture the project generation, route
 ID and adjacent waypoint IDs. Routing updates can replace lines without
@@ -164,8 +171,15 @@ Implementation: [`routing.ts`](../src/domain/routing.ts),
 owns the live project and one linear, in-memory history. Use `editProject`
 once for a completed user operation, `setProject` for view changes and
 routing results, and `replaceProject` only for a successful project switch.
+Waypoint edits use `applyProjectEdit` to validate against the latest live
+project and record one step only on acceptance. A rejected or unchanged
+operation leaves any redo steps available.
 Saving does not clear history. The saved project, not the history position,
 is the reference for unsaved changes.
+
+App uses the same modal-dialog state to block project shortcuts, including
+Ctrl+S during project-switch confirmation or image export. Otherwise Ctrl+S
+saves the current project, including any open name and description draft.
 
 [`projectHistory.ts`](../src/domain/projectHistory.ts) records inverse changes
 to project fields, individual routes and contiguous blocks of points. Edits

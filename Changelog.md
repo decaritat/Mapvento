@@ -24,6 +24,7 @@ once released versions are maintained.
 ### Fixed
 
 - Keep route-line drags active while routing geometry updates.
+- Prevent Ctrl+S from starting a project save behind modal dialogs, including image export.
 - Report successful project file writes even when browser storage is unavailable.
 - Keep the settings dialog the same size across categories and scroll its content in smaller windows.
 - Let project descriptions grow without an inner scrollbar and move the dark route-list scrollbar into the sidebar margin.
