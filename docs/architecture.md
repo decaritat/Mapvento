@@ -246,7 +246,11 @@ Implementation: [`project.ts`](../src/domain/project.ts),
 
 The route menu opens an image-export dialog with a live Leaflet preview. The
 preview supports the current map extent and a route-fit extent without changing
-the working map. It reuses the configured base layer and map overlays, and
+the working map. The map integration owns both Leaflet instances. The dialog
+receives a plain working-map view (center, extent, zoom and pixel dimensions),
+and captures the preview's DOM container only when the adapter reports it ready.
+Working-map resizes update the preview dimensions while the dialog is open.
+The preview reuses the configured base layer and map overlays, and
 renders the focused route, selected project POIs, already-loaded visible OSM
 places, route markers, and distance markers according to the export options.
 POI placement uses the same screen-space collision layout as the working map,

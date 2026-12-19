@@ -8,7 +8,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { isTauri } from '@tauri-apps/api/core'
-import 'leaflet/dist/leaflet.css'
+import { useLeafletMap } from '../integrations/map/useLeafletMap'
 import './App.css'
 import AboutDialog from '../components/about/AboutDialog'
 import { CacheDialog } from '../components/cache/CacheDialog'
@@ -57,7 +57,6 @@ import { withRoutingInputs } from '../domain/routeSegments'
 import { remainingActiveRoute, type HistoryDirection } from '../domain/projectHistory'
 import { useProjectHistory } from '../features/project-history/useProjectHistory'
 import { HistoryControls } from '../features/project-history/HistoryControls'
-import { useLeafletMap } from '../integrations/map/useLeafletMap'
 import { useProjectFiles } from '../features/project-files/useProjectFiles'
 import { uid } from '../domain/uid'
 import { createPoiDraftFromOsmPlace } from '../features/osm-places/poiDraft'
@@ -448,7 +447,7 @@ function App() {
     closeSearch,
     searchPlaces,
   } = placeSearch
-  const {   mapContainer, map: leafletMap, focusRouteOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom, osmPlaces } = useLeafletMap({
+  const { mapContainer, exportSourceView, focusRouteOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom, osmPlaces } = useLeafletMap({
     project, editProject, setDragging, activeRoute, layerId, mapLayerRetry, toolMode, routePropertiesOpen, projectGeneration,
     start: initial.settings.start, units: settings.units, placesDiagnostics: settings.developer.placesDiagnostics,
     mapHoveredPoint: hoveredProfilePoint, sectionCoordinates: profile.section?.coordinates,
@@ -1157,7 +1156,7 @@ function App() {
       {imageExportRoute && <ImageExportDialog
         project={project}
         route={imageExportRoute}
-        sourceMap={leafletMap}
+        sourceView={exportSourceView}
         layerId={layerId}
         places={osmPlaces.visiblePlaces}
         units={settings.units}

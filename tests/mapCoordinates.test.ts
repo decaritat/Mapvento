@@ -1,6 +1,6 @@
 import { latLng } from 'leaflet'
 import { describe, expect, it } from 'vitest'
-import { projectCoordinate } from '../src/domain/mapCoordinates'
+import { projectCoordinate } from '../src/integrations/map/mapCoordinates'
 
 describe('project map coordinates', () => {
   it.each([

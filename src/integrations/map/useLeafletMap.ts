@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import type { ErrorBanner, MapMenu, NodeSelection, PlaceSearchResult, ToolMode } from '../../app/appTypes'
 import { getDisplayedRouteCoordinates, type Coordinate, type MapPoint, type ProfilePointDetails, type ProjectFile, type Route } from '../../domain/routeModel'
 import type { StartSettings, Units } from '../../domain/settings'
@@ -12,6 +13,7 @@ import { useMapProfileMarker } from './useMapProfileMarker'
 import { useMapEditingInteractions } from './useMapEditingInteractions'
 import { useMapContextMenu } from './useMapContextMenu'
 import { useMapMeasurement } from './useMapMeasurement'
+import { readMapExportView, type MapExportView } from './mapExportView'
 import { useOsmPlaces } from '../../features/osm-places/useOsmPlaces'
 import type { EditProject } from '../../features/project-history/useProjectHistory'
 
@@ -55,7 +57,7 @@ export function useLeafletMap({
   const [mapInstance, setMapInstance] = useState<L.Map | null>(null)
   const initialView = useRef(start)
   const searchLayerRef = useRef<L.Layer | null>(null)
-  const [mapScale, setMapScale] = useState({ zoom: 7, latitude: 51.1657 })
+  const [exportSourceView, setExportSourceView] = useState<MapExportView | null>(null)
   const disposeTileLayers = useMapTileLayers({
     map: mapInstance,
     layerId,
@@ -123,8 +125,8 @@ export function useLeafletMap({
   useMapDistanceMarkers({
     map: mapInstance,
     project,
-    zoom: mapScale.zoom,
-    latitude: mapScale.latitude,
+    zoom: exportSourceView?.zoom ?? 7,
+    latitude: exportSourceView?.center[1] ?? 51.1657,
     units,
   })
   useMapProfileMarker({
@@ -139,22 +141,28 @@ export function useLeafletMap({
     const map = L.map(mapContainer.current, { zoomControl: true }).setView([initialView.current.latitude, initialView.current.longitude], initialView.current.zoom)
     map.createPane('routeOverlays').style.zIndex = '300'
     map.createPane(routeLineDragPane).style.zIndex = '450'
-    const updateMapScale = () => {
-      setMapScale({ zoom: map.getZoom(), latitude: map.getCenter().lat })
+    const updateView = () => {
+      setExportSourceView(readMapExportView(map))
     }
-    map.on('zoomend moveend', updateMapScale)
+    map.on('zoomend moveend resize', updateView)
     mapRef.current = map
     setMapInstance(map)
-    updateMapScale()
-    const resizeTimer = window.setTimeout(() => map.invalidateSize(), 0)
+    updateView()
+    const resizeTimer = window.setTimeout(() => {
+      map.invalidateSize()
+      updateView()
+    }, 0)
     const resizeObserver = typeof ResizeObserver === 'undefined'
       ? null
-      : new ResizeObserver(() => map.invalidateSize({ debounceMoveend: true }))
+      : new ResizeObserver(() => {
+        map.invalidateSize({ debounceMoveend: true })
+        updateView()
+      })
     resizeObserver?.observe(map.getContainer())
     return () => {
       window.clearTimeout(resizeTimer)
       resizeObserver?.disconnect()
-      map.off('zoomend moveend', updateMapScale)
+      map.off('zoomend moveend resize', updateView)
       disposeTileLayers()
       searchLayerRef.current?.remove()
       searchLayerRef.current = null
@@ -256,5 +264,5 @@ export function useLeafletMap({
     }
   }, [])
 
-  return {   mapContainer, map: mapInstance, focusRouteOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom: mapScale.zoom, osmPlaces }
+  return { mapContainer, exportSourceView, focusRouteOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom: exportSourceView?.zoom ?? 7, osmPlaces }
 }

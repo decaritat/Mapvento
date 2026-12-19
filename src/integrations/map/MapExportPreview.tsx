@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import type { Coordinate, ProjectFile, Route } from '../../domain/routeModel'
 import { DEFAULT_ROUTE_COLOR, getDisplayedRouteCoordinates } from '../../domain/routeModel'
@@ -11,13 +11,14 @@ import {
 import { distanceInUnit, type Units } from '../../domain/settings'
 import { formatNumber } from '../../domain/numberFormat'
 import { escapeXml } from '../../domain/xml'
-import { createNorthArrowSvg } from '../../integrations/map/northArrow'
-import { getPoiIcon, poiIconSvg } from '../../integrations/map/poiIcons'
-import { createPoiMarkerIcon, watchPoiMarkerLayout, type PoiMarkerEntry } from '../../integrations/map/poiMarkerLayout'
-import type { PoiPlacement } from '../../integrations/map/poiCollisionLayout'
-import { PLACE_KINDS, placeKind, type Place, type PlaceKindId } from '../osm-places/places'
+import { createNorthArrowSvg } from './northArrow'
+import { getPoiIcon, poiIconSvg } from './poiIcons'
+import { createPoiMarkerIcon, watchPoiMarkerLayout, type PoiMarkerEntry } from './poiMarkerLayout'
+import type { PoiPlacement } from './poiCollisionLayout'
+import { PLACE_KINDS, placeKind, type Place, type PlaceKindId } from '../../features/osm-places/places'
 import { layers, overlayLayers } from '../../domain/mapLayers'
-import { projectExportCoordinate, routeExportExtent } from './exportLayout'
+import { routeExportExtent, type ExportExtent } from '../../features/image-export/exportLayout'
+import { readMapExportView, type MapExportView } from './mapExportView'
 
 export type ExportMode = 'current' | 'route'
 
@@ -32,22 +33,19 @@ export type ExportOverlayOptions = {
   otherRoutes: boolean
 }
 
-export type ExportViewport = {
-  extent: { left: number; top: number; right: number; bottom: number }
-  width: number
-  height: number
-  zoom: number
-  latitude: number
-}
+type TileState = { loading: boolean; errors: number }
+
+type CaptureTarget =
+  | { ready: false }
+  | { ready: true; container: HTMLDivElement; tileErrors: number }
 
 export type MapExportPreviewHandle = {
-  getMap: () => L.Map | null
-  getContainer: () => HTMLDivElement | null
+  getCaptureTarget: () => CaptureTarget
   retryTiles: () => void
 }
 
 type Props = {
-  sourceMap: L.Map | null
+  sourceView: MapExportView | null
   project: ProjectFile
   route: Route
   layerId: string
@@ -55,25 +53,11 @@ type Props = {
   units: Units
   places: Place[]
   overlays: ExportOverlayOptions
-  onViewportChange: (viewport: ExportViewport) => void
-  onTileStateChange: (state: { loading: boolean; errors: number }) => void
+  onViewportChange: (viewport: MapExportView | null) => void
+  onTileStateChange: (state: TileState) => void
 }
 
-function currentExtent(map: L.Map) {
-  const bounds = map.getBounds()
-  const northwest = projectExportCoordinate([bounds.getWest(), bounds.getNorth()])
-  const southeast = projectExportCoordinate([bounds.getEast(), bounds.getSouth()])
-  let right = southeast[0]
-  while (right <= northwest[0]) right += 1
-  return {
-    left: northwest[0],
-    top: northwest[1],
-    right,
-    bottom: southeast[1],
-  }
-}
-
-function exportBounds(route: Route, aspect: number, fallback: ReturnType<typeof currentExtent>) {
+function exportBounds(route: Route, aspect: number, fallback: ExportExtent) {
   const extent = routeExportExtent(getDisplayedRouteCoordinates(route), aspect, fallback)
   const longitude = (x: number) => x * 360 - 180
   const latitude = (y: number) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI
@@ -99,7 +83,7 @@ function toLatLng([longitude, latitude]: Coordinate): L.LatLngTuple {
 }
 
 export const MapExportPreview = forwardRef<MapExportPreviewHandle, Props>(function MapExportPreview({
-  sourceMap,
+  sourceView,
   project,
   route,
   layerId,
@@ -118,80 +102,78 @@ export const MapExportPreview = forwardRef<MapExportPreviewHandle, Props>(functi
   const tileLayersRef = useRef<L.TileLayer[]>([])
   const loadingTilesRef = useRef<Set<L.TileLayer>>(new Set())
   const tileErrorsRef = useRef(0)
+  const tileStateRef = useRef<TileState>({ loading: true, errors: 0 })
   const currentPlaceAttributionRef = useRef(false)
-  const propsRef = useRef({ sourceMap, route, mode, layerId })
   const callbacksRef = useRef({ onViewportChange, onTileStateChange })
-  const [logicalSize, setLogicalSize] = useState(() => {
-    const size = sourceMap?.getSize()
-    return size && size.x > 0 && size.y > 0
-      ? { width: size.x, height: size.y }
-      : { width: 900, height: 540 }
-  })
+  const sourceWidth = sourceView?.width ?? 0
+  const sourceHeight = sourceView?.height ?? 0
+  const aspect = sourceWidth > 0 && sourceHeight > 0 ? sourceWidth / sourceHeight : 1.6
+  const [frameSize, setFrameSize] = useState({ width: 0, height: 0 })
+  const width = sourceWidth || frameSize.width || 900
+  const height = sourceHeight || frameSize.height || 540
   const [previewScale, setPreviewScale] = useState(1)
 
   useLayoutEffect(() => {
     const frame = frameRef.current
     if (!frame) return
     const updateSize = () => {
-      const sourceSize = sourceMap?.getSize()
-      const width = sourceSize && sourceSize.x > 0
-        ? Math.round(sourceSize.x)
-        : frame.clientWidth || 900
-      const height = sourceSize && sourceSize.y > 0
-        ? Math.round(sourceSize.y)
-        : frame.clientHeight || 540
       const frameWidth = frame.clientWidth
       const frameHeight = frame.clientHeight
       const scale = frameWidth > 0 && frameHeight > 0
-        ? Math.min(frameWidth / width, frameHeight / height)
+        ? Math.min(frameWidth / (sourceWidth || frameWidth), frameHeight / (sourceHeight || frameHeight))
         : 1
-      setLogicalSize((current) => current.width === width && current.height === height
+      setFrameSize((current) => current.width === frameWidth && current.height === frameHeight
         ? current
-        : { width, height })
+        : { width: frameWidth, height: frameHeight })
       setPreviewScale((current) => Math.abs(current - scale) < 0.001 ? current : scale)
     }
     const observer = new ResizeObserver(updateSize)
     observer.observe(frame)
-    if (sourceMap) observer.observe(sourceMap.getContainer())
     updateSize()
     return () => observer.disconnect()
-  }, [sourceMap])
-
-  useEffect(() => {
-    propsRef.current = { sourceMap, route, mode, layerId }
-  }, [layerId, mode, route, sourceMap])
+  }, [sourceWidth, sourceHeight])
 
   useEffect(() => {
     callbacksRef.current = { onViewportChange, onTileStateChange }
   }, [onTileStateChange, onViewportChange])
 
+  const reportTiles = useCallback((state: TileState) => {
+    tileStateRef.current = state
+    callbacksRef.current.onTileStateChange(state)
+  }, [])
+
   useImperativeHandle(ref, () => ({
-    getMap: () => mapRef.current,
-    getContainer: () => containerRef.current,
+    getCaptureTarget: () => {
+      const container = containerRef.current
+      const size = mapRef.current?.getSize()
+      const { loading, errors } = tileStateRef.current
+      return container && size && size.x > 0 && size.y > 0 && !loading
+        ? { ready: true, container, tileErrors: errors }
+        : { ready: false }
+    },
     retryTiles: () => {
       const map = mapRef.current
       if (!map) return
       loadingTilesRef.current.clear()
       tileErrorsRef.current = 0
-      callbacksRef.current.onTileStateChange({ loading: true, errors: 0 })
+      reportTiles({ loading: true, errors: 0 })
       for (const tileLayer of tileLayersRef.current) tileLayer.redraw()
     },
-  }), [])
+  }), [reportTiles])
+
+  const applyView = useEffectEvent((map: L.Map, fallback: ExportExtent) => {
+    if (mode === 'current' && sourceView) {
+      map.setView(toLatLng(sourceView.center), sourceView.zoom, { animate: false })
+    } else {
+      map.fitBounds(exportBounds(route, aspect, sourceView?.extent ?? fallback), { animate: false, maxZoom: 24 })
+    }
+  })
 
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
     const loadingTiles = loadingTilesRef.current
-    const initial = propsRef.current
-    const initialSize = initial.sourceMap?.getSize()
-    const aspect = initialSize && initialSize.y > 0 ? initialSize.x / initialSize.y : 1.6
-    const fallback = initial.sourceMap ? currentExtent(initial.sourceMap) : {
-      left: 0.45,
-      top: 0.45,
-      right: 0.55,
-      bottom: 0.55,
-    }
-    const baseLayer = layers.find((layer) => layer.id === initial.layerId) ?? layers[0]
+    const baseLayer = layers.find((layer) => layer.id === layerId) ?? layers[0]
     const map = L.map(container, {
       attributionControl: true,
       zoomControl: false,
@@ -203,29 +185,17 @@ export const MapExportPreview = forwardRef<MapExportPreviewHandle, Props>(functi
       markerZoomAnimation: false,
     })
     map.attributionControl?.setPrefix(false)
-    if (initial.mode === 'current' && initial.sourceMap) {
-      map.setView(initial.sourceMap.getCenter(), initial.sourceMap.getZoom(), { animate: false })
-    } else {
-      map.fitBounds(exportBounds(initial.route, aspect, fallback), { animate: false, maxZoom: 24 })
-    }
+    applyView(map, { left: 0.45, top: 0.45, right: 0.55, bottom: 0.55 })
     mapRef.current = map
     vectorLayerRef.current = L.layerGroup().addTo(map)
 
     const updateViewport = () => {
-      const size = map.getSize()
-      if (size.x <= 0 || size.y <= 0) return
-      const center = map.getCenter()
-      callbacksRef.current.onViewportChange({
-        extent: currentExtent(map),
-        width: size.x,
-        height: size.y,
-        zoom: map.getZoom(),
-        latitude: center.lat,
-      })
+      const viewport = readMapExportView(map)
+      callbacksRef.current.onViewportChange(viewport.width > 0 && viewport.height > 0 ? viewport : null)
     }
     const resetTileStatus = () => {
       tileErrorsRef.current = 0
-      callbacksRef.current.onTileStateChange({ loading: true, errors: 0 })
+      reportTiles({ loading: true, errors: 0 })
       updateViewport()
     }
     map.on('moveend zoomend resize', updateViewport)
@@ -254,20 +224,15 @@ export const MapExportPreview = forwardRef<MapExportPreviewHandle, Props>(functi
       loadingTiles.clear()
       currentPlaceAttributionRef.current = false
     }
-  }, [layerId])
+  }, [layerId, reportTiles])
 
+  // Source resizes update the preview dimensions without resetting its chosen extent.
+  const hasSourceView = sourceView !== null
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    const sourceSize = sourceMap?.getSize()
-    const aspect = sourceSize && sourceSize.y > 0 ? sourceSize.x / sourceSize.y : 1.6
-    const fallback = sourceMap ? currentExtent(sourceMap) : currentExtent(map)
-    if (mode === 'current' && sourceMap) {
-      map.setView(sourceMap.getCenter(), sourceMap.getZoom(), { animate: false })
-    } else {
-      map.fitBounds(exportBounds(route, aspect, fallback), { animate: false, maxZoom: 24 })
-    }
-  }, [mode, route, sourceMap])
+    applyView(map, readMapExportView(map).extent)
+  }, [mode, route, hasSourceView])
 
   useEffect(() => {
     const map = mapRef.current
@@ -289,18 +254,18 @@ export const MapExportPreview = forwardRef<MapExportPreviewHandle, Props>(functi
       })
       tileLayer.on('loading', () => {
         loading.add(tileLayer)
-        callbacksRef.current.onTileStateChange({ loading: true, errors: 0 })
+        reportTiles({ loading: true, errors: 0 })
       })
       tileLayer.on('load', () => {
         loading.delete(tileLayer)
-        callbacksRef.current.onTileStateChange({
+        reportTiles({
           loading: loading.size > 0,
           errors: tileErrorsRef.current,
         })
       })
       tileLayer.on('tileerror', () => {
         tileErrorsRef.current += 1
-        callbacksRef.current.onTileStateChange({
+        reportTiles({
           loading: loading.size > 0,
           errors: tileErrorsRef.current,
         })
@@ -310,16 +275,16 @@ export const MapExportPreview = forwardRef<MapExportPreviewHandle, Props>(functi
     })
     tileLayersRef.current = tileLayers
     tileErrorsRef.current = 0
-    callbacksRef.current.onTileStateChange({ loading: true, errors: 0 })
+    reportTiles({ loading: true, errors: 0 })
     return () => {
       for (const tileLayer of tileLayers) {
         loading.delete(tileLayer)
         tileLayer.off()
         tileLayer.remove()
       }
-      callbacksRef.current.onTileStateChange({ loading: false, errors: 0 })
+      reportTiles({ loading: false, errors: 0 })
     }
-  }, [layerId, project.mapOverlayIds])
+  }, [layerId, project.mapOverlayIds, reportTiles])
 
   useEffect(() => {
     const map = mapRef.current
@@ -493,8 +458,6 @@ export const MapExportPreview = forwardRef<MapExportPreviewHandle, Props>(functi
     )
   }, [mode, overlays, places, project, route, units])
 
-  const sourceSize = sourceMap?.getSize()
-  const aspect = sourceSize && sourceSize.y > 0 ? sourceSize.x / sourceSize.y : 1.6
   const maxWidth = Math.min(900, 540 * aspect)
   return (
     <div
@@ -506,8 +469,8 @@ export const MapExportPreview = forwardRef<MapExportPreviewHandle, Props>(functi
         ref={containerRef}
         className="image-export-map-preview"
         style={{
-          width: `${logicalSize.width}px`,
-          height: `${logicalSize.height}px`,
+          width: `${width}px`,
+          height: `${height}px`,
           transform: `scale(${previewScale})`,
         }}
       />

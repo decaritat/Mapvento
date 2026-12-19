@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react'
 import L from 'leaflet'
 import type { ToolMode } from '../../app/appTypes'
-import { projectCoordinate } from '../../domain/mapCoordinates'
+import { projectCoordinate } from './mapCoordinates'
 import { canInsertWaypoint } from '../../domain/routeEditing'
 import type { Coordinate, ProjectFile, RouteNode } from '../../domain/routeModel'
 
