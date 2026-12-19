@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/app/App'
 import { initialProject } from '../src/domain/project'
 import { importProjectFixture } from './projectTestHelpers'
+import { brouterFixture } from './brouterFixture'
 
 describe('routing and route properties in the app', () => {
   afterEach(() => {
@@ -25,9 +26,7 @@ describe('routing and route properties in the app', () => {
     const step = async (key: string) => {
       await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true })) })
     }
-    const response = (height: number) => new Response(JSON.stringify({
-      features: [{ geometry: { coordinates: [[8, 49, 100], [8.3, 49.3, height], [9, 50, 100]] } }],
-    }))
+    const response = (height: number) => Response.json(brouterFixture([[8, 49, 100], [8.3, 49.3, height], [9, 50, 100]]))
     try {
       await act(async () => root.render(<App />))
       const map: L.Map = mapSpy.mock.results[0].value
@@ -116,9 +115,7 @@ describe('routing and route properties in the app', () => {
         const save = document.querySelector<HTMLButtonElement>('[aria-label="Routeneigenschaften übernehmen"]')
         expect(save).not.toBeNull()
         const finishRequest = async () => {
-          await act(async () => finish(new Response(JSON.stringify({
-            features: [{ geometry: { coordinates: [[13, 52, 50], [14, 53, 100]] } }],
-          }), { status: 200 })))
+          await act(async () => finish(Response.json(brouterFixture([[13, 52, 50], [14, 53, 100]]))))
         }
 
         if (saveTiming === 'before') {
@@ -161,9 +158,7 @@ describe('routing and route properties in the app', () => {
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
-    const result = () => new Response(JSON.stringify({
-      features: [{ geometry: { coordinates: [[13, 52], [14, 53]] } }],
-    }), { status: 200 })
+    const result = () => Response.json(brouterFixture([[13, 52], [14, 53]]))
 
     try {
       await act(async () => root.render(<App />))
@@ -206,9 +201,7 @@ describe('routing and route properties in the app', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve, reject) => {
       requests.push({ resolve, reject })
     })))
-    const response = (coordinates: number[][]) => new Response(JSON.stringify({
-      features: [{ geometry: { coordinates } }],
-    }), { status: 200 })
+    const response = (coordinates: number[][]) => Response.json(brouterFixture(coordinates))
     const mapSpy = vi.spyOn(L, 'map')
     const container = document.createElement('div')
     document.body.append(container)
@@ -218,8 +211,9 @@ describe('routing and route properties in the app', () => {
       await importProjectFixture(container, saved)
       expect(requests).toHaveLength(2)
       await act(async () => requests[0].resolve(response([[13, 52], [14, 53]])))
-      await act(async () => requests[1].reject(new TypeError('network')))
+      await act(async () => requests[1].resolve(response([[14, 53], [181, 54], [15, 54]])))
       expect(container.textContent).toContain('Routing fehlgeschlagen')
+      expect(container.textContent).toContain('BRouter hat ungültige Koordinaten geliefert')
       let end: L.Marker | undefined
       mapSpy.mock.results[0].value.eachLayer((layer: L.Layer) => {
         if (layer instanceof L.Marker && layer.getLatLng().lng === 16) end = layer
@@ -269,9 +263,7 @@ describe('routing and route properties in the app', () => {
       expect(followPaths).toBeDefined()
       await act(async () => followPaths!.click())
       expect(fetchMock).toHaveBeenCalledOnce()
-      await act(async () => finish(new Response(JSON.stringify({
-        features: [{ geometry: { coordinates: [[13, 52], [13.5, 53.2], [14, 53]] } }],
-      }), { status: 200 })))
+      await act(async () => finish(Response.json(brouterFixture([[13, 52], [13.5, 53.2], [14, 53]]))))
       let line: L.Polyline | undefined
       map.eachLayer((layer: L.Layer) => {
         if (layer instanceof L.Polyline && layer.options.interactive) line = layer
@@ -313,9 +305,7 @@ describe('routing and route properties in the app', () => {
       await followPathsAt(15)
       await followPathsAt(14)
       expect(requests).toHaveLength(2)
-      await act(async () => requests[1](new Response(JSON.stringify({
-        features: [{ geometry: { coordinates: [[13, 52], [13.5, 53.2], [14, 53]] } }],
-      }), { status: 200 })))
+      await act(async () => requests[1](Response.json(brouterFixture([[13, 52], [13.5, 53.2], [14, 53]]))))
       let line: L.Polyline | undefined
       map.eachLayer((layer: L.Layer) => {
         if (layer instanceof L.Polyline && layer.options.interactive) line = layer

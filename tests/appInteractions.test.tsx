@@ -7,6 +7,7 @@ import { initialProject } from '../src/domain/project'
 import { tileCache } from '../src/integrations/map/tileCache'
 import { placesCache } from '../src/features/osm-places/placesCache'
 import { importProjectFixture } from './projectTestHelpers'
+import { brouterFixture } from './brouterFixture'
 
 function button(container: ParentNode, label: string) {
   const result = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
@@ -1504,9 +1505,7 @@ describe('application interactions', () => {
       expect(guides).toHaveLength(2)
       expect(guides.map((guide) => (guide.getLatLngs() as L.LatLng[])[1].lng)).toEqual([0, 1])
 
-      await act(async () => requests[0](new Response(JSON.stringify({
-        features: [{ geometry: { coordinates: [[10, 50], [10.5, 50.3], [11, 51]] } }],
-      }))))
+      await act(async () => requests[0](Response.json(brouterFixture([[10, 50], [10.5, 50.3], [11, 51]]))))
       expect(guides.every((guide) => map.hasLayer(guide))).toBe(true)
       await act(async () => document.dispatchEvent(new MouseEvent('mouseup', { clientX: 280, clientY: 100 })))
       expect(container.querySelectorAll('.route-node')).toHaveLength(7)
@@ -1592,9 +1591,7 @@ describe('application interactions', () => {
 
         if (updatesGeometry) {
           expect(requests).toHaveLength(1)
-          await act(async () => requests[0](new Response(JSON.stringify({
-            features: [{ geometry: { coordinates: [[13, 52], [13.8, 52.3], [14, 53]] } }],
-          }))))
+          await act(async () => requests[0](Response.json(brouterFixture([[13, 52], [13.8, 52.3], [14, 53]]))))
           expect(map.hasLayer(line!)).toBe(false)
           expect(map.dragging.enabled()).toBe(false)
         } else if (change === 'removed neighbor') {

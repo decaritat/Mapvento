@@ -23,6 +23,7 @@ once released versions are maintained.
 
 ### Fixed
 
+- Use the direct fallback instead of skipping invalid points in BRouter responses.
 - Keep route-line drags active while routing geometry updates.
 - Prevent Ctrl+S from starting a project save behind modal dialogs, including image export.
 - Report successful project file writes even when browser storage is unavailable.

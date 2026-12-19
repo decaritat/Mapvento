@@ -5,7 +5,7 @@ import {
   LEAFLET_INFO,
 } from '../src/config/providers'
 import { DEFAULT_LAYER_ID, isPersistableLayerId, isPersistableOverlayId, layers, overlayLayers, OSM_COPYRIGHT_URL } from '../src/domain/mapLayers'
-import { ROUTING_PROVIDER } from '../src/domain/routing'
+import { ROUTING_PROVIDER } from '../src/features/route-routing/brouter'
 import { openExternalUrl } from '../src/integrations/desktop/externalUrl'
 
 describe('provider definitions and attributions', () => {

@@ -3,7 +3,8 @@ import {
   requestRouteGeometry,
   RoutingError,
   routingProfileLabel,
-} from '../src/domain/routing'
+} from '../src/features/route-routing/brouter'
+import { brouterFixture } from './brouterFixture'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -14,20 +15,24 @@ describe('BRouter integration', () => {
     const fetchMock = vi.fn().mockResolvedValue(
       {
         ok: true,
-        json: async () => ({
-          features: [{ geometry: { type: 'LineString', coordinates: [[13.4, 52.5, 35], [13.5, 52.6, 40]] } }],
-        }),
+        json: async () => brouterFixture([[13.4, 52.5, 35], [13.5, 52.6, 40]]),
       },
     )
     vi.stubGlobal('fetch', fetchMock)
 
-    await requestRouteGeometry('hiking', [[13.4, 52.5], [13.5, 52.6]], new AbortController().signal)
+    const { signal } = new AbortController()
+    await requestRouteGeometry('hiking', [[13.4, 52.5], [13.5, 52.6]], signal)
     await requestRouteGeometry('cycling', [[13.4, 52.5], [13.5, 52.6]], new AbortController().signal)
 
-    expect(new URL(fetchMock.mock.calls[0][0] as string).searchParams.get('profile')).toBe('hiking-beta')
-    expect(new URL(fetchMock.mock.calls[1][0] as string).searchParams.get('profile')).toBe('trekking')
-    expect(routingProfileLabel('hiking')).toContain('Wandern')
-    expect(routingProfileLabel('cycling')).toContain('Radfahren')
+    const url = new URL(fetchMock.mock.calls[0][0])
+    expect(url.origin + url.pathname).toBe('https://brouter.de/brouter')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      lonlats: '13.4,52.5|13.5,52.6', profile: 'hiking-beta', alternativeidx: '0', format: 'geojson',
+    })
+    expect(fetchMock.mock.calls[0][1].signal).toBe(signal)
+    expect(new URL(fetchMock.mock.calls[1][0]).searchParams.get('profile')).toBe('trekking')
+    expect(routingProfileLabel('hiking')).toBe('Wandern (hiking-beta)')
+    expect(routingProfileLabel('cycling')).toBe('Radfahren (trekking)')
   })
 
   it('rejects requests with fewer than two waypoints before fetching', async () => {
@@ -45,13 +50,7 @@ describe('BRouter integration', () => {
       vi.fn().mockResolvedValue(
         {
           ok: true,
-          json: async () => ({
-            features: [{
-              geometry: {
-                coordinates: [[13.4, 52.5, 35], [Number.NaN, 52.6, 40], [13.5, 52.6, 42]],
-              },
-            }],
-          }),
+          json: async () => brouterFixture([[13.4, 52.5, 35], [13.5, 52.6, 42]]),
         },
       ),
     )
@@ -62,6 +61,37 @@ describe('BRouter integration', () => {
       coordinates: [[13.4, 52.5], [13.5, 52.6]],
       elevations: [35, 42],
     })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true, json: async () => brouterFixture([[13, 52, 35], [14, 53]]),
+    }))
+    await expect(requestRouteGeometry('hiking', [[13, 52], [14, 53]], new AbortController().signal))
+      .resolves.toEqual({ coordinates: [[13, 52], [14, 53]] })
+  })
+
+  it.each([
+    null, {}, { type: 'FeatureCollection', features: {} },
+    { type: 'FeatureCollection', features: [null] },
+    brouterFixture([[13, 52], [14, 53]], 'MultiPoint'),
+    brouterFixture('not an array'),
+    ...[null, [13], [NaN, 52], ['13', 52], [13, 52, Infinity], [13, 52, null]]
+      .map((point) => brouterFixture([[13, 52], point, [14, 53]])),
+  ])('rejects malformed payload %j without dropping invalid points', async (payload) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => payload }))
+    await expect(requestRouteGeometry('hiking', [[13, 52], [14, 53]], new AbortController().signal))
+      .rejects.toMatchObject({ kind: 'invalid-response' })
+  })
+
+  it('preserves cancellation while reading the response', async () => {
+    const controller = new AbortController()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => {
+        controller.abort()
+        throw controller.signal.reason
+      },
+    }))
+    await expect(requestRouteGeometry('hiking', [[13, 52], [14, 53]], controller.signal))
+      .rejects.toMatchObject({ name: 'AbortError' })
   })
 
   it.each([[181, 52], [-181, 52], [13, 91], [13, -91]])(
@@ -69,9 +99,7 @@ describe('BRouter integration', () => {
     async (longitude, latitude) => {
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({
-          features: [{ geometry: { coordinates: [[13, 52], [longitude, latitude]] } }],
-        }),
+        json: async () => brouterFixture([[13, 52], [longitude, latitude]]),
       }))
       await expect(
         requestRouteGeometry('hiking', [[13, 52], [14, 53]], new AbortController().signal),
@@ -156,7 +184,7 @@ describe('BRouter integration', () => {
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ features: [] }),
+        json: async () => ({ type: 'FeatureCollection', features: [] }),
       }),
     )
 
@@ -171,7 +199,7 @@ describe('BRouter integration', () => {
   it('rejects a provider geometry with only one valid point', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ features: [{ geometry: { coordinates: [[13, 52]] } }] }),
+      json: async () => brouterFixture([[13, 52]]),
     }))
     await expect(
       requestRouteGeometry('hiking', [[13, 52], [14, 53]], new AbortController().signal),
