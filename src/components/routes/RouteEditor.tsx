@@ -1,6 +1,6 @@
 import { ExternalLink } from '../shared/ExternalLink'
 import { useState } from 'react'
-import { ROUTING_PROVIDER, routingProfileLabel } from '../../domain/routing'
+import { ROUTING_PROVIDER, routingProfileLabel } from '../../features/route-routing/brouter'
 import { DISTANCE_MARKER_MIN_STEP_KM, DISTANCE_MARKER_MAX_STEP_KM, isValidDistanceMarkerStepKm } from '../../domain/routeMetrics'
 import type { Route, RouteType } from '../../domain/routeModel'
 import { distanceInKm, distanceInUnit, type Units } from '../../domain/settings'

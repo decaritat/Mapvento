@@ -4,10 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { initialProject, normalizeProject } from '../src/domain/project'
 import { getRouteCoordinates, type Coordinate, type ProjectFile, type Route } from '../src/domain/routeModel'
 import { useRouteRouting } from '../src/features/route-routing/useRouteRouting'
+import type { RouteGeometry, RoutingAdapter } from '../src/domain/routing'
+import { recordApplicationIssue } from '../src/integrations/desktop/applicationLogging'
+
+vi.mock('../src/integrations/desktop/applicationLogging', () => ({ recordApplicationIssue: vi.fn() }))
 
 type Request = {
   signal: AbortSignal
-  resolve: (response: Response) => void
+  resolve: (geometry: RouteGeometry) => void
   reject: (error: Error) => void
 }
 
@@ -20,15 +24,11 @@ const route: Route = {
   routingState: 'idle',
 }
 
-function response(coordinates: number[][]): Response {
-  return new Response(JSON.stringify({ features: [{ geometry: { coordinates } }] }), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  })
-}
-
 describe('routing lifecycle', () => {
   let requests: Request[]
+  const adapter = vi.fn<RoutingAdapter>((_type, _coordinates, signal) =>
+    new Promise((resolve, reject) => requests.push({ signal, resolve, reject })),
+  )
   let root: Root
   let container: HTMLDivElement
   let project: ProjectFile
@@ -39,7 +39,7 @@ describe('routing lifecycle', () => {
 
   function Harness({ initial, generation = 0 }: { initial: ProjectFile; generation?: number }) {
     const [current, setCurrent] = useState(initial)
-    const retryCurrent = useRouteRouting(current, setCurrent, { onSuccess, onFailure }, generation)
+    const retryCurrent = useRouteRouting(current, setCurrent, adapter, { onSuccess, onFailure }, generation)
     useLayoutEffect(() => {
       project = current
       setProject = setCurrent
@@ -64,8 +64,8 @@ describe('routing lifecycle', () => {
     })
   }
 
-  async function resolve(index: number, coordinates: number[][] = [[13, 52, 100], [14, 53, 200]]) {
-    await act(async () => requests[index].resolve(response(coordinates)))
+  async function resolve(index: number, coordinates: Coordinate[] = [[13, 52], [14, 53]], elevations?: number[]) {
+    await act(async () => requests[index].resolve({ coordinates, elevations }))
   }
 
   beforeEach(() => {
@@ -73,12 +73,8 @@ describe('routing lifecycle', () => {
     requests = []
     onSuccess.mockReset()
     onFailure.mockReset()
-    vi.stubGlobal('fetch', vi.fn((_url: string, options: RequestInit) =>
-      new Promise<Response>((resolve, reject) => {
-        if (!(options.signal instanceof AbortSignal)) throw new Error('Missing abort signal')
-        requests.push({ signal: options.signal, resolve, reject })
-      }),
-    ))
+    adapter.mockClear()
+    vi.mocked(recordApplicationIssue).mockClear()
     container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -104,7 +100,8 @@ describe('routing lifecycle', () => {
     }))
     expect(requests).toHaveLength(1)
     expect(requests[0].signal.aborted).toBe(false)
-    await resolve(0)
+    expect(adapter).toHaveBeenCalledWith('hiking', [[13, 52], [14, 53]], requests[0].signal)
+    await resolve(0, [[13, 52], [14, 53]], [100, 200])
     expect(project.routes[0]).toMatchObject({
       name: 'Updated',
       color: '#123456',
@@ -129,8 +126,8 @@ describe('routing lifecycle', () => {
     expect(requests).toHaveLength(3)
     expect(requests[0].signal.aborted).toBe(true)
     expect(requests[1].signal.aborted).toBe(false)
-    await resolve(2, [[10, 50, 25], [14, 53, 30]])
-    await resolve(0, [[13, 52, 1], [14, 53, 2]])
+    await resolve(2, [[10, 50], [14, 53]], [25, 30])
+    await resolve(0, [[13, 52], [14, 53]], [1, 2])
     expect(project.routes[0].geometry).toEqual([[10, 50], [14, 53]])
     expect(project.routes[0].elevations).toEqual([25, 30])
     expect(project.routes[1].routingState).toBe('loading')
@@ -145,6 +142,7 @@ describe('routing lifecycle', () => {
     expect(requests).toHaveLength(2)
     expect(requests[0].signal.aborted).toBe(true)
     await act(async () => requests[0].reject(new TypeError('obsolete request')))
+    expect(recordApplicationIssue).not.toHaveBeenCalled()
     expect(onFailure).not.toHaveBeenCalled()
     await resolve(1)
     expect(project.routes[0]).toMatchObject({ type: 'cycling', routingState: 'ready' })
@@ -181,11 +179,12 @@ describe('routing lifecycle', () => {
 
   it('uses the direct fallback and retries a failed job without restarting other routes', async () => {
     await mount([route, { ...route, id: 'other' }])
-    await act(async () => requests[0].reject(new TypeError('Failed to fetch')))
+    await act(async () => requests[0].reject(new Error('Keine Verbindung')))
+    expect(recordApplicationIssue).toHaveBeenCalledExactlyOnceWith('Keine Verbindung', 'route-routing')
     expect(project.routes[0]).toMatchObject({
       routingState: 'fallback',
       geometry: getRouteCoordinates(route),
-      routingError: expect.stringContaining('BRouter'),
+      routingError: 'Keine Verbindung',
     })
     expect(onFailure).toHaveBeenCalledOnce()
     expect(onFailure.mock.calls[0][0]).toBe(route.id)
@@ -219,11 +218,11 @@ describe('routing lifecycle', () => {
       ],
     }])
     expect(requests).toHaveLength(2)
-    await resolve(0, [[13, 52, 50], [13.5, 52.7, 75], [14, 53, 100]])
+    await resolve(0, [[13, 52], [13.5, 52.7], [14, 53]], [50, 75, 100])
     await act(async () => requests[1].reject(new TypeError('network')))
     expect(project.routes[0].routingState).toBe('fallback')
     expect(project.routes[0].routingFailures).toEqual([
-      { nodeId: 'four', message: expect.stringContaining('BRouter') },
+      { nodeId: 'four', message: 'network' },
     ])
     expect(project.routes[0].geometry).toContainEqual([13.5, 52.7])
     expect(project.routes[0].geometry).toContainEqual([15, 54])
@@ -238,7 +237,7 @@ describe('routing lifecycle', () => {
     await act(async () => retry(route.id, 'four'))
     expect(requests).toHaveLength(3)
     expect(project.routes[0].geometry).toContainEqual([13.5, 52.7])
-    await resolve(2, [[15, 54, 300], [16, 55, 350]])
+    await resolve(2, [[15, 54], [16, 55]], [300, 350])
     expect(project.routes[0]).toMatchObject({ routingState: 'ready' })
     expect(project.routes[0].geometry).toContainEqual([13.5, 52.7])
     expect(project.routes[0].routingFailures).toBeUndefined()
@@ -249,7 +248,7 @@ describe('routing lifecycle', () => {
       ...route,
       nodes: [...route.nodes, { id: 'three', coordinate: [15, 54] }],
     }])
-    await resolve(0, [[13, 52, 50], [13.5, 52.7, 75], [14, 53, 100]])
+    await resolve(0, [[13, 52], [13.5, 52.7], [14, 53]], [50, 75, 100])
     expect(project.routes[0].routingState).toBe('loading')
     expect(project.routes[0].geometry).toContainEqual([13.5, 52.7])
     expect(project.routes[0].geometry?.at(-1)).toEqual([15, 54])
@@ -259,7 +258,7 @@ describe('routing lifecycle', () => {
     await changeRoute(route.id, (item) => ({ ...item, name: 'Updated' }))
     expect(requests).toHaveLength(2)
     expect(requests[1].signal.aborted).toBe(false)
-    await resolve(1, [[14, 53, 100], [15, 54, 150]])
+    await resolve(1, [[14, 53], [15, 54]], [100, 150])
     expect(project.routes[0]).toMatchObject({
       name: 'Updated',
       routingState: 'ready',
@@ -277,7 +276,7 @@ describe('routing lifecycle', () => {
     await act(async () => requests[0].reject(new TypeError('network')))
     expect(project.routes[0].routingState).toBe('loading')
     expect(project.routes[0].routingFailures).toEqual([
-      { nodeId: 'two', message: expect.stringContaining('BRouter') },
+      { nodeId: 'two', message: 'network' },
     ])
     expect(requests[1].signal.aborted).toBe(false)
     await resolve(1, [[14, 53], [14.5, 53.7], [15, 54]])
@@ -332,7 +331,7 @@ describe('routing lifecycle', () => {
       geometry: [[13, 52], [14, 53]],
       timestamps: ['2025-01-01T10:00:00Z', '2025-01-01T11:00:00Z'],
     }])
-    await resolve(0, [[13, 52, 1], [13.5, 52.5, 2], [14, 53, 3]])
+    await resolve(0, [[13, 52], [13.5, 52.5], [14, 53]], [1, 2, 3])
     expect(project.routes[0].geometry).toHaveLength(3)
     expect(project.routes[0].timestamps).toBeUndefined()
   })

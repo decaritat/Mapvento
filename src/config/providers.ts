@@ -1,5 +1,5 @@
 import geocodingProvider from '../features/geocoding/geocodingProvider.json'
-import { ROUTING_PROVIDER } from '../domain/routing'
+import { ROUTING_PROVIDER } from '../features/route-routing/brouter'
 import { OSM_COPYRIGHT_URL } from '../domain/mapLayers'
 import { DRESEL_EUROPE, PRIVATE_COFFEE } from '../features/osm-places/placesProviders'
 
@@ -43,8 +43,8 @@ export const ALL_PROVIDER_ATTRIBUTIONS = [
     url: PRIVATE_COFFEE.url,
   },
   {
-    name: 'BRouter',
-    text: 'Routenberechnung über die öffentliche BRouter-Instanz auf Basis von OpenStreetMap-Daten.',
+    name: ROUTING_PROVIDER.label,
+    text: `Routenberechnung über die öffentliche ${ROUTING_PROVIDER.label}-Instanz auf Basis von OpenStreetMap-Daten.`,
     url: ROUTING_PROVIDER.attributionUrl,
   },
   {

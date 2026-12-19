@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import type { ProjectFile, Route } from '../../domain/routeModel'
 import { combineSegments, fallbackSegment, routeSegments, straightSegment, type SegmentResult } from '../../domain/routeSegments'
-import { describeRoutingError, requestRouteGeometry } from '../../domain/routing'
+import type { RoutingAdapter } from '../../domain/routing'
 import { recordApplicationIssue } from '../../integrations/desktop/applicationLogging'
 
 type SegmentJob = {
@@ -34,6 +34,7 @@ function canRoute(route: Route): boolean {
 export function useRouteRouting(
   project: ProjectFile,
   setProject: Dispatch<SetStateAction<ProjectFile>>,
+  requestRouteGeometry: RoutingAdapter,
   callbacks: RoutingCallbacks,
   projectGeneration = 0,
   restoration?: { routeId: string },
@@ -50,7 +51,7 @@ export function useRouteRouting(
     jobs.current.clear()
     completed.current.clear()
     finishers.current.clear()
-  }, [projectGeneration])
+  }, [projectGeneration, requestRouteGeometry])
 
   useLayoutEffect(() => {
     if (!restoration) return
@@ -176,8 +177,8 @@ export function useRouteRouting(
               },
               (error: unknown) => {
                 if (currentJob.controller.signal.aborted || currentJobs.get(segment.to.id) !== currentJob) return
-                const message = describeRoutingError(error) || 'Unbekannter Fehler beim Routing.'
-                recordApplicationIssue(error instanceof Error && error.message ? error.message : message, 'route-routing')
+                const message = error instanceof Error && error.message.trim() ? error.message : 'Unbekannter Fehler beim Routing.'
+                recordApplicationIssue(message, 'route-routing')
                 currentJob.result = {
                   coordinates: fallbackSegment(route, segment),
                   error: message,
@@ -208,7 +209,7 @@ export function useRouteRouting(
         finish()
       }
     }
-  }, [project.routes, projectGeneration, restoration, setProject])
+  }, [project.routes, projectGeneration, requestRouteGeometry, restoration, setProject])
 
   useEffect(() => {
     for (const route of project.routes) {

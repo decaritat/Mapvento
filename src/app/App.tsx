@@ -37,7 +37,7 @@ import {
   takeApplicationLogError,
 } from '../integrations/desktop/applicationLogging'
 import { checkForUpdate, type AvailableUpdate } from '../features/update-check/updateCheck'
-import { ROUTING_PROVIDER } from '../domain/routing'
+import { requestRouteGeometry, ROUTING_PROVIDER } from '../features/route-routing/brouter'
 import {
   type Coordinate,
   type MapPoint,
@@ -284,7 +284,7 @@ function App() {
       ? hoveredProfilePoint
       : null
   const profilePointDetails = activeHoveredProfilePoint ?? activeSelectedPointDetails
-  const retryRouteRouting = useRouteRouting(project, setProject, {
+  const retryRouteRouting = useRouteRouting(project, setProject, requestRouteGeometry, {
     onSuccess: (routeId) => {
       setErrorBanner((current) =>
         current?.action === 'routing-retry' && current.routeId === routeId ? null : current,

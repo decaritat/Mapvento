@@ -81,13 +81,24 @@ logs the provider but not the URL or coordinates. Page loading is not monitored.
 
 ## Routing and elevation
 
-Routing requests go to the public BRouter endpoint,
+`App` passes the BRouter adapter to `useRouteRouting`. The hook supplies the
+route type, coordinates and abort signal and receives geometry or a rejected
+promise. It owns segment jobs, fallback, retries and opt-in error logging;
+cancelled jobs are ignored. The domain has no routing provider or HTTP logic.
+
+The adapter supplies the provider label, attribution URL and profiles used
+by the UI. It sends requests to the public BRouter endpoint,
 `https://brouter.de/brouter`. Each editable route segment is determined by its
 end node: it either follows paths or connects the nodes directly. For routed
 segments Mapvento sends the endpoint coordinates and selects the `hiking-beta`
 profile for hiking or `trekking` for cycling. Straight segments are sampled
 along a straight line in the map's Web Mercator projection and require no
 routing request.
+
+The adapter checks the first GeoJSON feature for a LineString with at least
+two positions. One malformed position invalidates the whole segment rather
+than silently joining its neighbours. Elevations are returned only if every
+position has one.
 
 Segment requests are cancelled when their own inputs change or the route is
 removed; results for unchanged segments are reused. Completed segments appear
@@ -160,6 +171,7 @@ endpoint markers, even if the active route is hidden. The rest of the route
 stays hidden or appears muted without changing stored visibility or the map view.
 
 Implementation: [`routing.ts`](../src/domain/routing.ts),
+[`brouter.ts`](../src/features/route-routing/brouter.ts),
 [`useRouteRouting.ts`](../src/features/route-routing/useRouteRouting.ts),
 [`elevation.ts`](../src/domain/elevation.ts),
 [`routeMetrics.ts`](../src/domain/routeMetrics.ts), and
