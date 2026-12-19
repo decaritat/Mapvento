@@ -126,6 +126,14 @@ sampled great-circle arc and a start-point compass illustrating the azimuth.
 Measurements are cleared when the tool or project changes or when Escape is
 pressed.
 
+Route-line insertion gestures are owned by the Leaflet map integration, not
+the route line layers. At drag start they capture the project generation, route
+ID and adjacent waypoint IDs. Routing updates can replace lines without
+removing the preview. On release the target must still be editable and the
+waypoints must still be adjacent in the same project. Only a successful
+insertion creates a history step; cancellation clears the transient preview
+and does not turn the release click into another edit.
+
 Elevation calculations use route-provided values when they match the displayed
 geometry in full. If a straight or failed segment has no elevations, or other
 elevations are incomplete, the default provider supplies synthetic values for

@@ -119,7 +119,9 @@ abbrechen oder ohne Rückgängig fortfahren und den bisherigen Verlauf löschen.
 
 - **Punkt auf der Linie einfügen:** Auf die bestehende Route klicken oder die
   Linie ziehen. Das aktive Werkzeug bestimmt den Abschnitt bis zum neuen
-  Punkt; der folgende Abschnitt behält seinen bisherigen Modus.
+  Punkt; der folgende Abschnitt behält seinen bisherigen Modus. Die Vorschau
+  bleibt beim Neuberechnen von Routen sichtbar. Ziehen lässt sich mit **Esc**
+  oder durch Loslassen außerhalb der Karte abbrechen.
 - **Abschnittsmodus ändern:** Den Routenpunkt mit der rechten Maustaste öffnen
   und **Wegen folgen** oder **Gerade Linie** wählen. Bei **Wegen folgen** wird
   der Abschnitt sofort neu berechnet. Nur bei geraden Abschnitten erscheint am

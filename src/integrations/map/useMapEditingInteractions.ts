@@ -43,6 +43,20 @@ export function useMapEditingInteractions({
   const suppressClickTimerRef = useRef<number | null>(null)
   const cancelledDragRef = useRef(false)
 
+  const clearSuppressedClick = useCallback(() => {
+    cancelledDragRef.current = false
+    suppressNextRouteClickRef.current = false
+    if (suppressClickTimerRef.current !== null) window.clearTimeout(suppressClickTimerRef.current)
+    suppressClickTimerRef.current = null
+  }, [])
+
+  const suppressRouteClick = useCallback((waitForMouseUp = false) => {
+    clearSuppressedClick()
+    suppressNextRouteClickRef.current = true
+    cancelledDragRef.current = waitForMouseUp
+    if (!waitForMouseUp) suppressClickTimerRef.current = window.setTimeout(clearSuppressedClick, 350)
+  }, [clearSuppressedClick])
+
   const clearRouteNodeFocus = useCallback(() => {
     focusedRouteNodeRef.current = null
     const activeElement = document.activeElement
@@ -58,12 +72,6 @@ export function useMapEditingInteractions({
 
   useEffect(() => {
     if (!map) return
-    const clearSuppressedClick = () => {
-      cancelledDragRef.current = false
-      suppressNextRouteClickRef.current = false
-      if (suppressClickTimerRef.current !== null) window.clearTimeout(suppressClickTimerRef.current)
-      suppressClickTimerRef.current = null
-    }
     const onFocusIn = (event: FocusEvent) => {
       if (!(event.target instanceof Element) || !event.target.closest('.route-node-wrapper')) {
         focusedRouteNodeRef.current = null
@@ -82,10 +90,7 @@ export function useMapEditingInteractions({
         event.preventDefault()
         event.stopPropagation()
         activeDragCleanupRef.current()
-        if (suppressClickTimerRef.current !== null) window.clearTimeout(suppressClickTimerRef.current)
-        suppressClickTimerRef.current = null
-        suppressNextRouteClickRef.current = true
-        cancelledDragRef.current = true
+        suppressRouteClick(true)
         setNotice('Verschieben abgebrochen.')
         return
       }
@@ -109,7 +114,7 @@ export function useMapEditingInteractions({
       document.removeEventListener('mouseup', onMouseUp)
       window.removeEventListener('blur', onMouseUp)
     }
-  }, [map, clearRouteNodeFocus, setNotice])
+  }, [map, clearRouteNodeFocus, clearSuppressedClick, setNotice, suppressRouteClick])
 
   useEffect(() => {
     if (toolMode !== 'route' && toolMode !== 'straight') clearRouteNodeFocus()
@@ -193,6 +198,7 @@ export function useMapEditingInteractions({
     activeDragCleanupRef,
     suppressNextRouteClickRef,
     suppressClickTimerRef,
+    suppressRouteClick,
     clearRouteNodeFocus,
   }
 }
