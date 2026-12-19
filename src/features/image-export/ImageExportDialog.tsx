@@ -1,6 +1,5 @@
 import { createPortal } from 'react-dom'
 import { toCanvas } from 'html-to-image'
-import L from 'leaflet'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatDistanceAxis, formatRouteMetrics, getDistanceScale, getElevationScale, routeMetrics } from '../../domain/routeMetrics'
 import type { ProjectFile, Route } from '../../domain/routeModel'
@@ -9,7 +8,8 @@ import { formatNumber } from '../../domain/numberFormat'
 import type { Place } from '../osm-places/places'
 import { layers } from '../../domain/mapLayers'
 import { imageExportFilename, exportImageSize, exportResolution, MAX_EXPORT_IMAGE_PIXELS, MAX_EXPORT_IMAGE_SIDE, normalizeMetersPerPixelDraft, parseMetersPerPixelDraft, visibleMetersPerPixel, WARN_EXPORT_IMAGE_PIXELS } from './exportLayout'
-import { MapExportPreview, type ExportMode, type ExportOverlayOptions, type ExportViewport, type MapExportPreviewHandle } from './MapExportPreview'
+import { MapExportPreview, type ExportMode, type ExportOverlayOptions, type MapExportPreviewHandle } from '../../integrations/map/MapExportPreview'
+import type { MapExportView } from '../../integrations/map/mapExportView'
 import { saveImageExports, type ImageExportFile } from './imageExportAdapter'
 import { recordApplicationIssue } from '../../integrations/desktop/applicationLogging'
 import type { ExportContext } from '../project-files/dialogHistory'
@@ -18,7 +18,7 @@ import './ImageExportDialog.css'
 type Props = {
   project: ProjectFile
   route: Route
-  sourceMap: L.Map | null
+  sourceView: MapExportView | null
   layerId: string
   places: Place[]
   units: Units
@@ -212,13 +212,13 @@ function getImageType(format: ImageFormat) {
   return format === 'jpg' ? 'image/jpeg' : 'image/png'
 }
 
-export function ImageExportDialog({ project, route, sourceMap, layerId, places, units, getExportContext, onClose }: Props) {
+export function ImageExportDialog({ project, route, sourceView, layerId, places, units, getExportContext, onClose }: Props) {
   const [mode, setMode] = useState<ExportMode>('current')
   const [format, setFormat] = useState<ImageFormat>('png')
   const [overlays, setOverlays] = useState(INITIAL_OVERLAYS)
   const [exportStats, setExportStats] = useState(false)
   const [exportElevation, setExportElevation] = useState(false)
-  const [viewport, setViewport] = useState<ExportViewport | null>(null)
+  const [viewport, setViewport] = useState<MapExportView | null>(null)
   const [metersPerPixel, setMetersPerPixel] = useState<number | null>(null)
   const [resolutionInput, setResolutionInput] = useState('')
   const [tileState, setTileState] = useState({ loading: true, errors: 0 })
@@ -234,7 +234,7 @@ export function ImageExportDialog({ project, route, sourceMap, layerId, places, 
 
   const availableMetersPerPixel = useMemo(() => {
     if (!viewport) return 0
-    const latitude = Math.min(85, Math.max(-85, viewport.latitude))
+    const latitude = Math.min(85, Math.max(-85, viewport.center[1]))
     const nativeZoomDetail = 40075016.68557849 * Math.cos(latitude * Math.PI / 180) /
       (256 * 2 ** baseLayer.maxNativeZoom)
     const devicePixelRatio = Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0
@@ -312,14 +312,14 @@ export function ImageExportDialog({ project, route, sourceMap, layerId, places, 
   }
 
   async function createImageFiles(filenames: string[]): Promise<ImageExportFile[]> {
-    const map = previewRef.current?.getMap()
-    const container = previewRef.current?.getContainer()
-    if (!map || !container || !imageSize || !viewport) {
+    const target = previewRef.current?.getCaptureTarget()
+    if (!target?.ready || !imageSize || !viewport) {
       throw new Error('Die Kartenvorschau ist noch nicht bereit.')
     }
-    if (tileState.errors && !allowIncomplete) {
+    if (target.tileErrors && !allowIncomplete) {
       throw new Error('Bestätige zuerst ausdrücklich den Export mit fehlenden Kartenkacheln.')
     }
+    const { container } = target
     const pixelRatio = imageSize.width / viewport.width
     const previewTransform = container.style.transform
     let screenshot: HTMLCanvasElement
@@ -401,7 +401,7 @@ export function ImageExportDialog({ project, route, sourceMap, layerId, places, 
             </div>
             <MapExportPreview
               ref={previewRef}
-              sourceMap={sourceMap}
+              sourceView={sourceView}
               project={project}
               route={route}
               layerId={layerId}
@@ -414,7 +414,7 @@ export function ImageExportDialog({ project, route, sourceMap, layerId, places, 
             />
             <div className="image-export-preview-status" aria-live="polite">
               {tileState.loading && <span>Kartenkacheln werden geladen …</span>}
-              {!tileState.loading && !tileState.errors && <span>Vorschau bereit</span>}
+              {viewport && !tileState.loading && !tileState.errors && <span>Vorschau bereit</span>}
               {tileState.errors > 0 && (
                 <span className="image-export-error">
                   {tileState.errors} Kartenkachel{tileState.errors === 1 ? '' : 'n'} fehlgeschlagen.

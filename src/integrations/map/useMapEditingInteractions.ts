@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import L from 'leaflet'
 import type { MapMenu, NodeSelection, ToolMode } from '../../app/appTypes'
-import { projectCoordinate } from '../../domain/mapCoordinates'
+import { projectCoordinate } from './mapCoordinates'
 import { defaultPoiIcon } from '../../domain/poiIconIds'
 import type { Coordinate, MapPoint, Route } from '../../domain/routeModel'
 import { uid } from '../../domain/uid'

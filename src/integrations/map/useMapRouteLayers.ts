@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import type { MutableRefObject } from 'react'
 import type { ToolMode } from '../../app/appTypes'
-import { projectCoordinate } from '../../domain/mapCoordinates'
+import { projectCoordinate } from './mapCoordinates'
 import { DEFAULT_ROUTE_COLOR, getDisplayedRouteCoordinates, getRouteInsertionIndex, type Coordinate, type ProjectFile, type RouteNode } from '../../domain/routeModel'
 
 const activeRouteLineWeight = 4

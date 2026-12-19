@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from 'react'
 import L from 'leaflet'
 import type { MapMenu, NodeSelection } from '../../app/appTypes'
-import { projectCoordinate } from '../../domain/mapCoordinates'
+import { projectCoordinate } from './mapCoordinates'
 
 function isMenuKey(event: KeyboardEvent) {
   return event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')
