@@ -1398,9 +1398,10 @@ describe('application interactions', () => {
     }
   })
 
-  it('keeps the original routed segment throughout a drag and suppresses the release click', async () => {
+  it('keeps the dragged segment when another route finishes routing and records one undo step', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    const requests: Array<(response: Response) => void> = []
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { requests.push(resolve) })))
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     const projectFixture = {
       ...initialProject,
@@ -1415,6 +1416,11 @@ describe('application interactions', () => {
         ],
         geometry: [[0, 0], [2.5, 2], [1, 0], [2, 0], [3, 0]],
         routingState: 'ready',
+      }, {
+        ...initialProject.routes[0],
+        id: 'other',
+        nodes: [{ id: 'other-start', coordinate: [10, 50] }, { id: 'other-end', coordinate: [11, 51] }],
+        routingState: 'idle',
       }],
     }
     const mapSpy = vi.spyOn(L, 'map')
@@ -1428,6 +1434,10 @@ describe('application interactions', () => {
     try {
       await act(async () => root.render(<App />))
       await importProjectFixture(container, projectFixture)
+      expect(requests).toHaveLength(1)
+      const undo = () => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts="Control+Z"]')!
+      const redo = () => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts^="Control+Y"]')!
+      expect(undo().disabled).toBe(true)
       const map = mapSpy.mock.results[0].value
       vi.spyOn(map.getContainer(), 'getBoundingClientRect').mockReturnValue({
         left: 0, top: 0, right: 500, bottom: 500, width: 500, height: 500, x: 0, y: 0,
@@ -1459,7 +1469,12 @@ describe('application interactions', () => {
       expect(guides).toHaveLength(2)
       expect(guides.map((guide) => (guide.getLatLngs() as L.LatLng[])[1].lng)).toEqual([0, 1])
 
+      await act(async () => requests[0](new Response(JSON.stringify({
+        features: [{ geometry: { coordinates: [[10, 50], [10.5, 50.3], [11, 51]] } }],
+      }))))
+      expect(guides.every((guide) => map.hasLayer(guide))).toBe(true)
       await act(async () => document.dispatchEvent(new MouseEvent('mouseup', { clientX: 280, clientY: 100 })))
+      expect(container.querySelectorAll('.route-node')).toHaveLength(7)
       expect(map.dragging.enabled()).toBe(true)
       const afterDrag = new Event('dragstart', { bubbles: true, cancelable: true })
       image.dispatchEvent(afterDrag)
@@ -1468,13 +1483,23 @@ describe('application interactions', () => {
         latlng: L.latLng(0, 2.8),
         originalEvent: new MouseEvent('click'),
       }))
-      expect(container.querySelectorAll('.route-node')).toHaveLength(5)
+      expect(container.querySelectorAll('.route-node')).toHaveLength(7)
+      expect(guides.every((guide) => !map.hasLayer(guide))).toBe(true)
       await headerAction(container, 'Projekt speichern')
       const project = JSON.parse(write.mock.calls[0][0])
+      expect(project.routes[1].geometry).toContainEqual([10.5, 50.3])
       const coordinates = project.routes[0].nodes.map((node: { coordinate: number[] }) => node.coordinate)
       expect(coordinates[1][0]).toBeCloseTo(2.8)
       expect(coordinates[1][1]).toBe(0)
       expect([coordinates[0], ...coordinates.slice(2)]).toEqual([[0, 0], [1, 0], [2, 0], [3, 0]])
+      await act(async () => undo().click())
+      expect(container.querySelectorAll('.route-node')).toHaveLength(6)
+      expect(undo().disabled).toBe(true)
+      await act(async () => redo().click())
+      expect(container.querySelectorAll('.route-node')).toHaveLength(7)
+      await headerAction(container, 'Projekt speichern')
+      expect(JSON.parse(write.mock.calls.at(-1)![0]).routes.map((route: { nodes: unknown }) => route.nodes))
+        .toEqual(project.routes.map((route: { nodes: unknown }) => route.nodes))
       await act(async () => {
         map.getContainer().dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
         map.fire('click', {
@@ -1482,12 +1507,94 @@ describe('application interactions', () => {
           originalEvent: new MouseEvent('click'),
         })
       })
-      expect(container.querySelectorAll('.route-node')).toHaveLength(6)
+      expect(container.querySelectorAll('.route-node')).toHaveLength(8)
     } finally {
       await act(async () => root.unmount())
       container.remove()
     }
   })
+
+  it.each(['edited route geometry', 'removed neighbor', 'replaced project'])(
+    'validates the dragged insertion target after %s changes',
+    async (change) => {
+      vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+      const requests: Array<(response: Response) => void> = []
+      vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { requests.push(resolve) })))
+      const updatesGeometry = change === 'edited route geometry'
+      const projectFixture = {
+        ...initialProject,
+        routes: [{
+          ...initialProject.routes[0],
+          nodes: [{ id: 'one', coordinate: [13, 52] }, { id: 'two', coordinate: [14, 53] }],
+          geometry: [[13, 52], [14, 53]],
+          routingState: updatesGeometry ? 'idle' : 'ready',
+        }],
+      }
+      const mapSpy = vi.spyOn(L, 'map')
+      const container = document.createElement('div')
+      document.body.append(container)
+      const root = createRoot(container)
+      try {
+        await act(async () => root.render(<App />))
+        await importProjectFixture(container, projectFixture)
+        const map: L.Map = mapSpy.mock.results[0].value
+        vi.spyOn(map.getContainer(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 500, 500))
+        vi.spyOn(map, 'containerPointToLatLng').mockReturnValue(L.latLng(52.4, 13.6))
+        let line: L.Polyline | undefined
+        let neighbor: L.Marker | undefined
+        map.eachLayer((layer) => {
+          if (layer instanceof L.Polyline && layer.options.interactive) line = layer
+          if (layer instanceof L.Marker && layer.options.draggable && layer.getLatLng().lng === 14) neighbor = layer
+        })
+        await act(async () => {
+          line!.fire('mousedown', {
+            latlng: L.latLng(52.5, 13.5),
+            originalEvent: new MouseEvent('mousedown', { clientX: 100, clientY: 100 }),
+          })
+          document.dispatchEvent(new MouseEvent('mousemove', { clientX: 120, clientY: 100 }))
+        })
+        expect(map.dragging.enabled()).toBe(false)
+
+        if (updatesGeometry) {
+          expect(requests).toHaveLength(1)
+          await act(async () => requests[0](new Response(JSON.stringify({
+            features: [{ geometry: { coordinates: [[13, 52], [13.8, 52.3], [14, 53]] } }],
+          }))))
+          expect(map.hasLayer(line!)).toBe(false)
+          expect(map.dragging.enabled()).toBe(false)
+        } else if (change === 'removed neighbor') {
+          await act(async () => neighbor!.fire('contextmenu', {
+            originalEvent: new MouseEvent('contextmenu', { clientX: 100, clientY: 100 }),
+          }))
+          const deleteButton = Array.from(container.querySelectorAll<HTMLButtonElement>('.context-menu button'))
+            .find((item) => item.textContent?.includes('Routenpunkt löschen'))!
+          await act(async () => deleteButton.click())
+        } else {
+          await importProjectFixture(container, { ...projectFixture, name: 'Anderes Projekt' })
+        }
+
+        await act(async () => {
+          document.dispatchEvent(new MouseEvent('mouseup', { clientX: 120, clientY: 100 }))
+          map.fire('click', { latlng: L.latLng(52.4, 13.6), originalEvent: new MouseEvent('click') })
+        })
+        expect(map.dragging.enabled()).toBe(true)
+        expect(container.querySelectorAll('.route-node')).toHaveLength(
+          updatesGeometry ? 3 : change === 'removed neighbor' ? 1 : 2,
+        )
+        const undo = container.querySelector<HTMLButtonElement>('[aria-keyshortcuts="Control+Z"]')!
+        if (change === 'replaced project') {
+          expect(undo.disabled).toBe(true)
+        } else {
+          await act(async () => undo.click())
+          expect(container.querySelectorAll('.route-node')).toHaveLength(2)
+          expect(undo.disabled).toBe(true)
+        }
+      } finally {
+        await act(async () => root.unmount())
+        container.remove()
+      }
+    },
+  )
 
   it('handles a route-line DOM click once without also appending a map waypoint', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -1614,7 +1721,10 @@ describe('application interactions', () => {
         window.dispatchEvent(new Event('blur'))
       })
       expect(map.dragging.enabled()).toBe(true)
-      await act(async () => document.dispatchEvent(new MouseEvent('mouseup', { clientX: 120, clientY: 120 })))
+      await act(async () => {
+        document.dispatchEvent(new MouseEvent('mouseup', { clientX: 120, clientY: 120 }))
+        map.fire('click', { latlng: L.latLng(52.5, 13.5), originalEvent: new MouseEvent('click') })
+      })
       expect(container.querySelectorAll('.route-node')).toHaveLength(2)
       await act(async () => {
         startDrag()

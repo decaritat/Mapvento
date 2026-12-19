@@ -5,6 +5,7 @@ import { getDisplayedRouteCoordinates, type Coordinate, type MapPoint, type Prof
 import type { StartSettings, Units } from '../../domain/settings'
 import { useMapTileLayers } from './useMapTileLayers'
 import { useMapRouteLayers } from './useMapRouteLayers'
+import { routeLineDragPane, useRouteLineDrag } from './useRouteLineDrag'
 import { useMapPointLayers } from './useMapPointLayers'
 import { useMapDistanceMarkers } from './useMapDistanceMarkers'
 import { useMapProfileMarker } from './useMapProfileMarker'
@@ -69,6 +70,7 @@ export function useLeafletMap({
     activeDragCleanupRef,
     suppressNextRouteClickRef,
     suppressClickTimerRef,
+    suppressRouteClick,
     clearRouteNodeFocus,
   } = useMapEditingInteractions({
     map: mapInstance,
@@ -109,18 +111,13 @@ export function useLeafletMap({
     activeDragCleanupRef,
     suppressNextRouteClickRef,
   })
+  const startRouteDrag = useRouteLineDrag({
+    map: mapInstance, project, projectGeneration, toolMode, routePropertiesOpen, setDragging,
+    activeDragCleanupRef, suppressRouteClick, insertNodeAtCoordinate, clearRouteNodeFocus,
+  })
   useMapRouteLayers({
-    map: mapInstance,
-    project,
-    setDragging,
-    sectionCoordinates,
-    toolMode,
-    routePropertiesOpen,
-    clearRouteNodeFocus,
-    insertNodeAtCoordinate,
-    activeDragCleanupRef,
-    suppressNextRouteClickRef,
-    suppressClickTimerRef,
+    map: mapInstance, project, sectionCoordinates, toolMode, routePropertiesOpen,
+    clearRouteNodeFocus, insertNodeAtCoordinate, suppressNextRouteClickRef, startRouteDrag,
   })
   useMapDistanceMarkers({
     map: mapInstance,
@@ -140,6 +137,7 @@ export function useLeafletMap({
     if (!mapContainer.current || mapRef.current) return
     const map = L.map(mapContainer.current, { zoomControl: true }).setView([initialView.current.latitude, initialView.current.longitude], initialView.current.zoom)
     map.createPane('routeOverlays').style.zIndex = '300'
+    map.createPane(routeLineDragPane).style.zIndex = '450'
     const updateMapScale = () => {
       setMapScale({ zoom: map.getZoom(), latitude: map.getCenter().lat })
     }
