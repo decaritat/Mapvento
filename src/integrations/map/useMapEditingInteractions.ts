@@ -3,10 +3,8 @@ import L from 'leaflet'
 import type { MapMenu, NodeSelection, ToolMode } from '../../app/appTypes'
 import { projectCoordinate } from '../../domain/mapCoordinates'
 import { defaultPoiIcon } from '../../domain/poiIconIds'
-import type { MapPoint, Route, RouteNode } from '../../domain/routeModel'
-import type { EditProject } from '../../features/project-history/useProjectHistory'
+import type { Coordinate, MapPoint, Route } from '../../domain/routeModel'
 import { uid } from '../../domain/uid'
-import { withRoutingInputs } from '../../domain/routeSegments'
 
 type Props = {
   map: L.Map | null
@@ -15,7 +13,7 @@ type Props = {
   routePropertiesOpen: boolean
   contextMenu: MapMenu | null
   selectedNode: NodeSelection | null
-  editProject: EditProject
+  appendNode: (routeId: string | undefined, coordinate: Coordinate) => boolean
   setSelectedNode: Dispatch<SetStateAction<NodeSelection | null>>
   setContextMenu: Dispatch<SetStateAction<MapMenu | null>>
   setNotice: Dispatch<SetStateAction<string>>
@@ -29,7 +27,7 @@ export function useMapEditingInteractions({
   routePropertiesOpen,
   contextMenu,
   selectedNode,
-  editProject,
+  appendNode,
   setSelectedNode,
   setContextMenu,
   setNotice,
@@ -153,43 +151,13 @@ export function useMapEditingInteractions({
         return
       }
       if (toolMode === 'pan' || toolMode === 'measure') return
-      if (activeRoute?.visibility === 'hidden') {
-        setNotice('Die aktive Route ist ausgeblendet. Blende sie zur Bearbeitung wieder ein.')
-        return
-      }
-      if (!activeRoute) {
-        setNotice('Wähle eine Route aus oder lege eine neue Route an.')
-        return
-      }
-      if (!activeRoute.editable) {
-        setNotice('Diese Route ist schreibgeschützt.')
-        return
-      }
-      const node: RouteNode = {
-        id: uid('node'),
-        coordinate: projectCoordinate(event.latlng),
-        ...(toolMode === 'straight' && activeRoute.nodes.length > 0 ? { segmentMode: 'straight' } : {}),
-      }
-      if (!editProject(`Routenpunkt auf „${activeRoute.name}“ hinzugefügt`, (current) => ({
-        ...current,
-        routes: current.routes.map((route) =>
-          route.id === activeRoute.id && route.id === current.activeRouteId
-            ? withRoutingInputs(route, [...route.nodes, node])
-            : route,
-        ),
-      }))) return
-      clearRouteNodeFocus()
-      setNotice(activeRoute.nodes.length === 0
-        ? 'Startpunkt gesetzt.'
-        : toolMode === 'straight'
-          ? 'Routenpunkt mit gerader Verbindung gesetzt.'
-          : 'Routenpunkt gesetzt; die Wegberechnung läuft.')
+      if (appendNode(activeRoute?.id, projectCoordinate(event.latlng))) clearRouteNodeFocus()
     }
     map.on('click', onClick)
     return () => {
       map.off('click', onClick)
     }
-  }, [map, activeRoute, contextMenu, routePropertiesOpen, toolMode, openPointEditor, setContextMenu, editProject, setNotice, clearRouteNodeFocus])
+  }, [map, activeRoute?.id, contextMenu, routePropertiesOpen, toolMode, openPointEditor, setContextMenu, appendNode, clearRouteNodeFocus])
 
   return {
     focusedRouteNodeRef,

@@ -418,6 +418,8 @@ Beim Öffnen oder Erstellen eines Projekts und beim Beenden fragt Mapvento bei
 ungespeicherten Änderungen, ob du speichern, verwerfen oder abbrechen möchtest.
 Speichere wichtige Änderungen daher in der Projektdatei, bevor du Mapvento
 schließt. Um später weiterzuarbeiten, öffne die `.mapvento.json`-Datei erneut.
+**Strg+S** speichert das aktuelle Projekt einschließlich eines offenen
+Entwurfs für Projektname und Beschreibung.
 
 ## Einstellungen
 

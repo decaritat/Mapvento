@@ -43,7 +43,6 @@ import {
   type MapPoint,
   type ProfilePointDetails,
   type Route,
-  type RouteNode,
   type RouteSegmentMode,
 } from '../domain/routeModel'
 import {
@@ -53,6 +52,7 @@ import {
   DISTANCE_MARKER_MIN_STEP_KM,
 } from '../domain/routeMetrics'
 import { initialProject } from '../domain/project'
+import { editRouteWaypoints, type WaypointEdit } from '../domain/routeEditing'
 import { withRoutingInputs } from '../domain/routeSegments'
 import { remainingActiveRoute, type HistoryDirection } from '../domain/projectHistory'
 import { useProjectHistory } from '../features/project-history/useProjectHistory'
@@ -113,7 +113,7 @@ function App() {
       warning: stored.warning,
     }
   })
-  const { project, setProject, editProject, replaceProject, navigate, restoration, undoLabel, redoLabel } =
+  const { project, setProject, editProject, applyProjectEdit, replaceProject, navigate, restoration, undoLabel, redoLabel } =
     useProjectHistory(initial.project)
   const [dragging, setDragging] = useState(false)
   const [settings, setSettings] = useState(initial.settings)
@@ -359,49 +359,79 @@ function App() {
     return true
   }, [openPointEditor, pointEditor, routeEditor, setNotice])
 
-  const updateNode = useCallback((routeId: string, nodeId: string, coordinate: Coordinate) => {
-    const route = project.routes.find((item) => item.id === routeId)
-    if ((toolMode !== 'route' && toolMode !== 'straight') || !route?.editable || route.visibility === 'hidden') {
-      setNotice('Aktiviere die Routenbearbeitung, um Routenpunkte zu ändern.')
-      return false
-    }
-    const node = route.nodes.find((item) => item.id === nodeId)
-    if (!node || (node.coordinate[0] === coordinate[0] && node.coordinate[1] === coordinate[1])) return false
-    if (!editProject(`Routenpunkt auf „${route.name}“ verschoben`, (current) => ({
-      ...current,
-      routes: current.routes.map((route) =>
-        route.id === routeId
-          ? withRoutingInputs(route, route.nodes.map((node) =>
-              node.id === nodeId ? { ...node, coordinate } : node,
-            ))
-          : route,
-      ),
-    }))) return false
-    setNotice('Routenpunkt verschoben; die angrenzenden Segmente werden aktualisiert.')
-    return true
-  }, [project.routes, toolMode, setNotice, editProject])
-
-  const insertNodeAtCoordinate = useCallback((routeId: string, coordinate: Coordinate, neighbors: [string, string]) => {
-    const route = project.routes.find((item) => item.id === routeId)
-    if ((toolMode !== 'route' && toolMode !== 'straight') || !route?.editable || route.visibility === 'hidden') return
-    if (!editProject(`Routenpunkt auf „${route.name}“ eingefügt`, (current) => ({
-      ...current,
-      routes: current.routes.map((route) => {
-        if (route.id !== routeId || !route.editable || route.visibility === 'hidden' || current.activeRouteId !== routeId) return route
-        const insertIndex = route.nodes.findIndex((node, index) =>
-          index > 0 && node.id === neighbors[1] && route.nodes[index - 1].id === neighbors[0],
-        )
-        if (insertIndex < 0) return route
-        const node: RouteNode = {
-          id: uid('node'),
-          coordinate,
-          ...(toolMode === 'straight' ? { segmentMode: 'straight' } : {}),
+  const commitWaypointEdit = useCallback((routeId: string | undefined, edit: WaypointEdit) => {
+    const editingRoute = toolMode === 'route' || toolMode === 'straight'
+    let rejectionNotice: string | undefined
+    let successNotice: string | undefined
+    const accepted = applyProjectEdit((current) => {
+      const result = editingRoute ? editRouteWaypoints(current, routeId, edit) : { status: 'unavailable' as const }
+      if (result.status !== 'changed') {
+        if (result.status === 'unchanged') return
+        if (edit.kind === 'append') {
+          rejectionNotice = result.status === 'hidden'
+            ? 'Die aktive Route ist ausgeblendet. Blende sie zur Bearbeitung wieder ein.'
+            : result.status === 'readOnly'
+              ? 'Diese Route ist schreibgeschützt.'
+              : 'Wähle eine Route aus oder lege eine neue Route an.'
+        } else if (edit.kind === 'move') {
+          rejectionNotice = 'Aktiviere die Routenbearbeitung, um Routenpunkte zu ändern.'
+        } else if (edit.kind === 'delete') {
+          rejectionNotice = 'Aktiviere die Routenbearbeitung, um Routenpunkte zu löschen.'
         }
-        return withRoutingInputs(route, [...route.nodes.slice(0, insertIndex), node, ...route.nodes.slice(insertIndex)])
-      }),
-    }))) return
-    setNotice('Neuer Routenpunkt gesetzt; die Abschnitte werden aktualisiert.')
-  }, [project.routes, toolMode, setNotice, editProject])
+        return
+      }
+
+      const waypoint = `Routenpunkt auf „${result.routeName}“`
+      let label: string
+      switch (edit.kind) {
+        case 'append':
+          label = `${waypoint} hinzugefügt`
+          successNotice = result.firstWaypoint
+            ? 'Startpunkt gesetzt.'
+            : edit.mode === 'straight'
+              ? 'Routenpunkt mit gerader Verbindung gesetzt.'
+              : 'Routenpunkt gesetzt; die Wegberechnung läuft.'
+          break
+        case 'insert':
+          label = `${waypoint} eingefügt`
+          successNotice = 'Neuer Routenpunkt gesetzt; die Abschnitte werden aktualisiert.'
+          break
+        case 'move':
+          label = `${waypoint} verschoben`
+          successNotice = 'Routenpunkt verschoben; die angrenzenden Segmente werden aktualisiert.'
+          break
+        case 'delete':
+          label = `${waypoint} gelöscht`
+          successNotice = 'Routenpunkt gelöscht; die Route wird aktualisiert.'
+          break
+        case 'segmentMode':
+          label = `Verbindung auf „${result.routeName}“ geändert`
+          break
+      }
+      return { project: result.project, label }
+    })
+    const message = accepted ? successNotice : rejectionNotice
+    if (message) setNotice(message)
+    if (accepted && edit.kind === 'delete') {
+      setSelectedNode((current) =>
+        current && current.routeId === routeId && current.nodeId === edit.nodeId ? null : current,
+      )
+    }
+    return accepted
+  }, [applyProjectEdit, setNotice, toolMode])
+
+  const waypointMode = toolMode === 'straight' ? 'straight' : 'routed'
+  const appendNode = useCallback((routeId: string | undefined, coordinate: Coordinate) =>
+    commitWaypointEdit(routeId, { kind: 'append', nodeId: uid('node'), coordinate, mode: waypointMode }),
+  [commitWaypointEdit, waypointMode])
+  const updateNode = useCallback((routeId: string, nodeId: string, coordinate: Coordinate) =>
+    commitWaypointEdit(routeId, { kind: 'move', nodeId, coordinate }), [commitWaypointEdit])
+  const insertNodeAtCoordinate = useCallback((routeId: string, coordinate: Coordinate, neighbors: [string, string]) => {
+    commitWaypointEdit(routeId, { kind: 'insert', nodeId: uid('node'), coordinate, neighbors, mode: waypointMode })
+  }, [commitWaypointEdit, waypointMode])
+  const removeNode = useCallback((routeId: string, nodeId: string) => {
+    commitWaypointEdit(routeId, { kind: 'delete', nodeId })
+  }, [commitWaypointEdit])
 
   const clearSearchLayerRef = useRef<() => void>(() => {})
   const placeSearch = usePlaceSearch(() => clearSearchLayerRef.current())
@@ -423,7 +453,7 @@ function App() {
     start: initial.settings.start, units: settings.units, placesDiagnostics: settings.developer.placesDiagnostics,
     mapHoveredPoint: hoveredProfilePoint, sectionCoordinates: profile.section?.coordinates,
     selectedNode, contextMenu, setSelectedNode, setContextMenu,
-    setErrorBanner, setNotice, setCacheWarning, setSearchMessage, openPointEditor, updateNode, insertNodeAtCoordinate,
+    setErrorBanner, setNotice, setCacheWarning, setSearchMessage, openPointEditor, appendNode, updateNode, insertNodeAtCoordinate,
   })
   useEffect(() => {
     clearSearchLayerRef.current = clearSearchLayer
@@ -454,60 +484,12 @@ function App() {
     setContextMenu(null)
   }
 
-  const removeNode = useCallback((routeId: string, nodeId: string) => {
-    const route = project.routes.find((item) => item.id === routeId)
-    if ((toolMode !== 'route' && toolMode !== 'straight') || !route?.editable || route.visibility === 'hidden') {
-      setNotice('Aktiviere die Routenbearbeitung, um Routenpunkte zu löschen.')
-      return
-    }
-    if (!editProject(`Routenpunkt auf „${route.name}“ gelöscht`, (current) => ({
-      ...current,
-      routes: current.routes.map((route) =>
-        route.id === routeId
-          ? withRoutingInputs(route, route.nodes.filter((node) => node.id !== nodeId))
-          : route,
-      ),
-    }))) return
-    setSelectedNode((current) =>
-      current?.routeId === routeId && current.nodeId === nodeId ? null : current,
-    )
-    setNotice('Routenpunkt gelöscht; die Route wird aktualisiert.')
-  }, [project.routes, toolMode, setNotice, editProject])
-
   function changeSegmentMode(mode: RouteSegmentMode) {
-    if (!contextMenu?.node || contextMenu.node.routeId !== activeRoute?.id) return
+    if (!contextMenu?.node) return
     const { routeId, nodeId } = contextMenu.node
-    editProject(`Verbindung auf „${activeRoute.name}“ geändert`, (current) => ({
-      ...current,
-      routes: current.routes.map((route) => {
-        const index = route.nodes.findIndex((node) => node.id === nodeId)
-        if (route.id !== routeId || !route.editable || route.visibility === 'hidden' || index <= 0 ||
-            (route.nodes[index].segmentMode ?? 'routed') === mode) return route
-        return withRoutingInputs(route, route.nodes.map((node) =>
-          node.id === nodeId ? { ...node, segmentMode: mode } : node,
-        ))
-      }),
-    }))
+    commitWaypointEdit(routeId, { kind: 'segmentMode', nodeId, mode })
     setContextMenu(null)
   }
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (routePropertiesOpen || contextMenu || event.key !== 'Delete' || !selectedNode) return
-      const target = event.target
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement
-      ) {
-        return
-      }
-      event.preventDefault()
-      removeNode(selectedNode.routeId, selectedNode.nodeId)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [removeNode, routePropertiesOpen, selectedNode, contextMenu])
 
   function createRoute() {
     const route: Route = {
@@ -662,10 +644,31 @@ function App() {
     reportProblem,
   })
 
+  const dialogOpen = routePropertiesOpen || aboutOpen || cacheOpen || settingsOpen || routeCreationDialogOpen ||
+    exitDialogOpen || projectChangeDialogOpen || Boolean(availableUpdate || osmPlaces.selectedPlace || imageExportRoute)
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (dialogOpen || contextMenu || event.key !== 'Delete' || !selectedNode) return
+      const target = event.target
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement
+      ) {
+        return
+      }
+      event.preventDefault()
+      removeNode(selectedNode.routeId, selectedNode.nodeId)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [removeNode, dialogOpen, selectedNode, contextMenu])
+
   const saveShortcutRef = useRef(() => {})
   useLayoutEffect(() => {
     saveShortcutRef.current = () => {
-      if (routePropertiesOpen || aboutOpen || cacheOpen || settingsOpen || routeCreationDialogOpen || exitDialogOpen) return
+      if (dialogOpen) return
       void saveProject(projectWithDraft().projectToSave)
     }
   })
@@ -845,8 +848,6 @@ function App() {
     }
   }
 
-  const dialogOpen = routePropertiesOpen || aboutOpen || cacheOpen || settingsOpen || routeCreationDialogOpen ||
-    exitDialogOpen || projectChangeDialogOpen || Boolean(availableUpdate) || Boolean(osmPlaces.selectedPlace)
   return (
     <>
       <input
@@ -881,7 +882,7 @@ function App() {
         openCache={() => setCacheOpen(true)} openAbout={() => setAboutOpen(true)} openSettings={() => setSettingsOpen(true)}
         desktop={isTauri()} exitApp={() => { void exitApp() }}>
         <HistoryControls undoLabel={undoLabel} redoLabel={redoLabel}
-          blocked={dialogOpen || Boolean(imageExportRoute) || editingProjectName || dragging}
+          blocked={dialogOpen || editingProjectName || dragging}
           onNavigate={navigateHistory} />
       </ProjectHeader>
 

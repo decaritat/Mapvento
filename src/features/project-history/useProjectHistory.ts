@@ -27,9 +27,11 @@ export function useProjectHistory(initial: ProjectFile) {
     publish(startHistory(project))
   }, [publish])
 
-  const editProject = useCallback<EditProject>((label, update) => {
+  const applyProjectEdit = useCallback((update: (project: ProjectFile) => { project: ProjectFile; label: string } | undefined) => {
     const previous = current.current
-    const project = update(previous.project)
+    const edit = update(previous.project)
+    if (!edit) return false
+    const { project, label } = edit
     const next = recordEdit(previous, project, label)
     if (!next) {
       if (!window.confirm('Diese Änderung ist zu groß für den Verlauf (32 MiB). Wenn du fortfährst, wird der bisherige Verlauf gelöscht. Die Änderung lässt sich nicht rückgängig machen. Trotzdem fortfahren?')) return false
@@ -38,6 +40,9 @@ export function useProjectHistory(initial: ProjectFile) {
     publish(next ?? startHistory(project))
     return true
   }, [publish])
+
+  const editProject = useCallback<EditProject>((label, update) =>
+    applyProjectEdit((project) => ({ project: update(project), label })), [applyProjectEdit])
 
   const navigate = useCallback((direction: HistoryDirection) => {
     const previous = current.current
@@ -51,7 +56,7 @@ export function useProjectHistory(initial: ProjectFile) {
   }, [publish])
 
   return {
-    project: history.project, setProject, replaceProject, editProject, navigate, restoration,
+    project: history.project, setProject, replaceProject, editProject, applyProjectEdit, navigate, restoration,
     undoLabel: history.past.at(-1)?.label, redoLabel: history.future.at(-1)?.label,
   }
 }

@@ -312,6 +312,8 @@ describe('application interactions', () => {
 
   it('keeps the north arrow exclusive to the export and toggles export overlays independently', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const picker = vi.fn()
+    vi.stubGlobal('showSaveFilePicker', picker)
     vi.stubGlobal('ResizeObserver', class {
       observe() {}
       disconnect() {}
@@ -344,6 +346,10 @@ describe('application interactions', () => {
       await act(async () => overlay('Nordpfeil').click())
       expect(arrow()).not.toBeNull()
       expect(scale()).toBeNull()
+      const shortcut = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true })
+      await act(async () => document.activeElement?.dispatchEvent(shortcut))
+      expect(shortcut.defaultPrevented).toBe(true)
+      expect(picker).not.toHaveBeenCalled()
     } finally {
       await act(async () => root.unmount())
       container.remove()
@@ -1045,6 +1051,35 @@ describe('application interactions', () => {
       expect(coordinates[1][0]).toBeCloseTo(13.6)
       expect(coordinates[1][1]).toBeCloseTo(52.6)
       expect(coordinates[2]).toEqual([14, 53])
+
+      const undo = () => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts="Control+Z"]')!
+      const redo = () => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts^="Control+Y"]')!
+      const waypoint = (longitude: number) => {
+        let target: L.Marker | undefined
+        map.eachLayer((layer: L.Layer) => {
+          if (layer instanceof L.Marker && layer.options.draggable &&
+              Math.abs(layer.getLatLng().lng - longitude) < 1e-8) target = layer
+        })
+        return target
+      }
+      await act(async () => undo().click())
+      expect(waypoint(13.5)).toBeDefined()
+      expect(undo().getAttribute('aria-label')).toContain('eingefügt')
+      await act(async () => { waypoint(13.5)!.fire('dragend') })
+      expect(redo().getAttribute('aria-label')).toContain('verschoben')
+      await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', ctrlKey: true })))
+      expect(waypoint(13.6)).toBeDefined()
+
+      const element = waypoint(13.6)!.getElement()!
+      await act(async () => element.focus())
+      await act(async () => element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true })))
+      expect(container.querySelectorAll('.route-node')).toHaveLength(2)
+      expect(undo().getAttribute('aria-label')).toContain('gelöscht')
+      await act(async () => undo().click())
+      expect(waypoint(13.6)).toBeDefined()
+      expect(undo().getAttribute('aria-label')).toContain('verschoben')
+      await act(async () => redo().click())
+      expect(container.querySelectorAll('.route-node')).toHaveLength(2)
     } finally {
       await act(async () => root.unmount())
       container.remove()
