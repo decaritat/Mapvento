@@ -8,6 +8,8 @@ once released versions are maintained.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-19
+
 ### Added
 
 - Configure the default type, color, and distance markers for new routes.
