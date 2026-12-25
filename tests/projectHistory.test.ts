@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { initialProject, normalizeProject } from '../src/domain/project'
 import { historyBudget, recordEdit, replay, startHistory } from '../src/domain/projectHistory'
+import { removePoiRouteAssignments, setPoiRouteAssignment } from '../src/domain/poiAssignments'
 import type { MapPoint, ProjectFile, Route } from '../src/domain/routeModel'
 
 const route: Route = {
@@ -12,7 +13,7 @@ const route: Route = {
   routingState: 'ready',
 }
 const other: Route = { ...initialProject.routes[0], id: 'other', name: 'B' }
-const point: MapPoint = { id: 'p', name: 'Quelle', description: '', source: 'poi', coordinate: [8, 50] }
+const point: MapPoint = { id: 'p', name: 'Quelle', description: '', source: 'poi', coordinate: [8, 50], routeIds: [] }
 const project: ProjectFile = { ...initialProject, routes: [route, other], points: [point] }
 
 describe('project history', () => {
@@ -67,6 +68,44 @@ describe('project history', () => {
     expect(undone.project).toEqual(before)
     expect(normalizeProject(undone.project).activeRouteId).toBe('')
     expect(replay(undone, 'redo').project.activeRouteId).toBe(route.id)
+  })
+
+  it('records POI route assignments and removes only the deleted route relationship', () => {
+    const assigned = setPoiRouteAssignment(project, point.id, route.id, true)
+    const shared = setPoiRouteAssignment(assigned, point.id, other.id, true)
+    expect(setPoiRouteAssignment(shared, point.id, route.id, true)).toBe(shared)
+
+    const history = recordEdit(startHistory(project), shared, 'assign')!
+    const undone = replay(history, 'undo')
+    expect(undone.project.points[0].routeIds).toEqual([])
+    expect(replay(undone, 'redo').project.points[0].routeIds).toEqual([route.id, other.id])
+
+    const unassigned = setPoiRouteAssignment(shared, point.id, route.id, false)
+    expect(unassigned.points[0].routeIds).toEqual([other.id])
+    const removal = recordEdit(startHistory(shared), unassigned, 'remove from tour')!
+    expect(replay(removal, 'undo').project.points[0].routeIds).toEqual([route.id, other.id])
+    expect(replay(replay(removal, 'undo'), 'redo').project.points[0].routeIds).toEqual([other.id])
+
+    const afterRouteDeletion = removePoiRouteAssignments({
+      ...shared,
+      routes: [other],
+      activeRouteId: other.id,
+    }, route.id)
+    expect(afterRouteDeletion.points[0]).toMatchObject({ id: point.id, routeIds: [other.id] })
+    expect(afterRouteDeletion.points).toHaveLength(1)
+    const deletion = recordEdit(startHistory(shared), afterRouteDeletion, 'delete route')!
+    expect(replay(deletion, 'undo').project.points[0].routeIds).toEqual([route.id, other.id])
+    expect(replay(replay(deletion, 'undo'), 'redo').project.points[0].routeIds).toEqual([other.id])
+  })
+
+  it('preserves POI visibility through undo and redo of content edits', () => {
+    const edited = recordEdit(startHistory(project), {
+      ...project, points: [{ ...point, name: 'Brunnen' }],
+    }, 'rename')!
+    const hidden = { ...edited, project: { ...edited.project, points: [{ ...edited.project.points[0], hidden: true }] } }
+    const undone = replay(hidden, 'undo')
+    expect(undone.project.points[0]).toMatchObject({ name: 'Quelle', hidden: true })
+    expect(replay(undone, 'redo').project.points[0]).toMatchObject({ name: 'Brunnen', hidden: true })
   })
 
   it('retains the last 100 steps and enforces the byte limit on both sides of an edit', () => {

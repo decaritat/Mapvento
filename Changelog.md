@@ -8,6 +8,11 @@ once released versions are maintained.
 
 ## [Unreleased]
 
+### Added
+
+- Assign project POIs to multiple tours, search and select them in a compact list, and control their map visibility.
+  Migrate existing projects with POI assignments and visibility preserved where available.
+
 ## [0.5.0] - 2026-12-19
 
 ### Added

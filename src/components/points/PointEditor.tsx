@@ -1,13 +1,15 @@
 import { useRef, type Dispatch, type SetStateAction } from 'react'
 import { getPoiIcon, POI_ICON_CATEGORIES, poiIconSvg } from '../../integrations/map/poiIcons'
-import type { MapPoint } from '../../domain/routeModel'
+import type { MapPoint, Route } from '../../domain/routeModel'
 import { useModalFocus } from '../shared/useModalFocus'
 
 export function PointEditor({
-  point, isNew, top, left, poiIconPickerOpen, setPoiIconPickerOpen, updatePointDraft,
+  point, routes, isNew, assignmentChanged, top, left, poiIconPickerOpen, setPoiIconPickerOpen, updatePointDraft,
   confirmDeletePoint, savePointProperties, close,
 }: {
   point: MapPoint
+  routes: Route[]
+  assignmentChanged: boolean
   isNew: boolean
   top: number
   left: number
@@ -133,6 +135,24 @@ export function PointEditor({
           rows={3}
         />
         <span className="route-description-length">{point.description.length}/180 Zeichen</span>
+        <fieldset className="poi-route-assignments">
+          <legend>Touren</legend>
+          {routes.length === 0 ? <span>Keine Touren vorhanden.</span> : (
+            <div className="poi-route-pills">
+              {routes.map((route) => {
+                const assigned = point.routeIds.includes(route.id)
+                return (
+                  <button type="button" className="poi-route-pill" key={route.id} aria-pressed={assigned}
+                    onClick={() => updatePointDraft({
+                      routeIds: assigned ? point.routeIds.filter((id) => id !== route.id) : [...point.routeIds, route.id],
+                    })}>
+                    {route.name}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </fieldset>
         <div className="route-editor-actions">
           {!isNew && !isReadOnly && (
             <button
@@ -154,7 +174,7 @@ export function PointEditor({
           >
             {isReadOnly ? 'Schließen' : 'Abbrechen'}
           </button>
-          {!isReadOnly && (
+          {(!isReadOnly || assignmentChanged) && (
             <button
               className="route-editor-action save"
               type="button"

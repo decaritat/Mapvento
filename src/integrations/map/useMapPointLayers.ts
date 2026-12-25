@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import type { MutableRefObject } from 'react'
 import type { NodeSelection, ToolMode } from '../../app/appTypes'
@@ -18,6 +18,8 @@ type Props = {
   routePropertiesOpen: boolean
   toolMode: ToolMode
   selectedNode: NodeSelection | null
+  selectedPoiId: string | null
+  selectPoiFromMap: (pointId: string) => void
   selectedNodeRef: MutableRefObject<NodeSelection | null>
   focusedRouteNodeRef: MutableRefObject<string | null>
   pointerDownRouteNodeRef: MutableRefObject<string | null>
@@ -40,6 +42,8 @@ export function useMapPointLayers({
   routePropertiesOpen,
   toolMode,
   selectedNode,
+  selectedPoiId,
+  selectPoiFromMap,
   selectedNodeRef,
   focusedRouteNodeRef,
   pointerDownRouteNodeRef,
@@ -55,6 +59,14 @@ export function useMapPointLayers({
   const markersRef = useRef<L.Layer[]>([])
   const routeNodeMarkersRef = useRef(new Map<string, { marker: L.Marker; routeId: string; nodeId: string }>())
   const poiPlacementsRef = useRef(new Map<string, PoiPlacement>())
+  const poiMarkersRef = useRef(new Map<string, L.Marker>())
+  const selectedPoiRef = useRef(selectedPoiId)
+  useLayoutEffect(() => {
+    selectedPoiRef.current = selectedPoiId
+    poiMarkersRef.current.forEach((marker, pointId) => {
+      marker.getElement()?.classList.toggle('point-marker-selected', pointId === selectedPoiId)
+    })
+  }, [selectedPoiId])
   // A routing response must not tear down the marker under the pointer.
   // The commit still applies to the latest project, not this render snapshot.
   const [held, setHeld] = useState<{ routes: ProjectFile['routes']; move: Props['updateNode'] } | null>(null)
@@ -64,6 +76,8 @@ export function useMapPointLayers({
   useEffect(() => {
     if (!map) return
     const routeNodeMarkers = routeNodeMarkersRef.current
+    const pointMarkers = poiMarkersRef.current
+    pointMarkers.clear()
     const poiMarkers: PoiMarkerEntry[] = []
     markersRef.current.forEach((marker) => marker.removeFrom(map))
     markersRef.current = []
@@ -188,6 +202,7 @@ export function useMapPointLayers({
       })
     })
     project.points.forEach((point) => {
+      if (point.hidden) return
       const marker = L.marker([point.coordinate[1], point.coordinate[0]], {
         draggable: point.editable !== false && !routePropertiesOpen && toolMode !== 'measure' && toolMode !== 'pan',
         title: point.name,
@@ -196,6 +211,8 @@ export function useMapPointLayers({
         icon: createPoiMarkerIcon(point),
       }).addTo(map)
       poiMarkers.push({ point, marker })
+      pointMarkers.set(point.id, marker)
+      marker.getElement()?.classList.toggle('point-marker-selected', point.id === selectedPoiRef.current)
       bindMarkerMenu(marker)
       const element = marker.getElement()
       element?.setAttribute('aria-label', `POI ${point.name}`)
@@ -205,7 +222,10 @@ export function useMapPointLayers({
         event.preventDefault()
         event.stopPropagation()
         const bounds = element?.getBoundingClientRect()
-        if (bounds) openPointEditor(point, false, bounds.right, bounds.bottom)
+        if (bounds) {
+          selectPoiFromMap(point.id)
+          openPointEditor(point, false, bounds.right, bounds.bottom)
+        }
       }
       element?.addEventListener('keydown', onKeyDown)
       marker.once('remove', () => element?.removeEventListener('keydown', onKeyDown))
@@ -222,6 +242,7 @@ export function useMapPointLayers({
         if (routePropertiesOpen) return
         event.originalEvent.stopPropagation()
         if (suppressNextRouteClickRef.current) return
+        selectPoiFromMap(point.id)
         openPointEditor(
           point,
           false,
@@ -239,6 +260,7 @@ export function useMapPointLayers({
         width: route.id === project.activeRouteId ? 6 : 5,
       })),
       poiPlacementsRef.current,
+      (pointId) => pointId === selectedPoiRef.current,
     )
     return () => {
       stopWatchingPoiLayout()
@@ -246,8 +268,9 @@ export function useMapPointLayers({
       markersRef.current.forEach((marker) => marker.removeFrom(map))
       markersRef.current = []
       routeNodeMarkers.clear()
+      pointMarkers.clear()
     }
-  }, [map, project.activeRouteId, project.points, routes, routePropertiesOpen, toolMode, move, openPointEditor, setSelectedNode, bindMarkerMenu, setNotice, clearRouteNodeFocus, selectedNodeRef, focusedRouteNodeRef, pointerDownRouteNodeRef, activeDragCleanupRef, suppressNextRouteClickRef, suppressClickTimerRef, editProject, setDragging])
+  }, [map, project.activeRouteId, project.points, routes, routePropertiesOpen, toolMode, move, openPointEditor, selectPoiFromMap, setSelectedNode, bindMarkerMenu, setNotice, clearRouteNodeFocus, selectedNodeRef, focusedRouteNodeRef, pointerDownRouteNodeRef, activeDragCleanupRef, suppressNextRouteClickRef, suppressClickTimerRef, editProject, setDragging])
 
   useEffect(() => {
     const routeNodeMarkers = routeNodeMarkersRef.current

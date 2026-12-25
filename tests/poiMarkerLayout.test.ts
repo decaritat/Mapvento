@@ -11,6 +11,7 @@ describe('POI marker layout integration', () => {
       description: '',
       coordinate: [0, 0],
       source: 'poi',
+      routeIds: [],
     }
     const html = String(createPoiMarkerIcon(point, { rotation: 90, labelSide: 'top' }).options.html)
 
@@ -34,6 +35,7 @@ describe('POI marker layout integration', () => {
       description: '',
       coordinate: [0, 0],
       source: 'poi',
+      routeIds: [],
     }
     const marker = L.marker([0, 0], { icon: createPoiMarkerIcon(point) }).addTo(map)
     const route = { coordinates: [[34, -24], [110, -24]] as [number, number][], width: 6 }

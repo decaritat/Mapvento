@@ -24,9 +24,9 @@ Updates erfolgt anschließend manuell.
 
 ## Arbeitsbereich
 
-Links findest du Projektname, Beschreibung und Routenliste. Rechts liegt die
-Karte mit ihren Werkzeugen. Unter der Karte zeigt das Höhenprofil die
-Statistiken der aktiven Route.
+Links findest du Projektname, Beschreibung sowie die Ansichten **Routen** und
+**POIs**. Rechts liegt die Karte mit ihren Werkzeugen. Unter der Karte zeigt
+das Höhenprofil die Statistiken der aktiven Route.
 
 ![Arbeitsbereich mit nummerierten Bedienelementen](images/mapvento-workspace_de.png)
 
@@ -35,8 +35,8 @@ Statistiken der aktiven Route.
 3. **Seitenleiste verkleinern:** Blendet die Seitenleiste aus, damit die Karte
    mehr Platz hat.
 4. **+ neben Routen:** Neue Route erstellen oder GPX-Datei importieren.
-5. **Routenliste:** Jede Route hat einen eigenen Eintrag. Die aktive Route ist
-   hervorgehoben.
+5. **Projektinhalte:** Wechsle zwischen Routen und der projektweiten POI-Liste.
+   Jede Route entspricht genau einer Tour.
 6. **Werkzeugleiste der Karte:** Suche, Kartenlayer, Orte, Bearbeitung und
    Messen (siehe [Karte und Kartenwerkzeuge](#karte-und-kartenwerkzeuge)).
 7. **Höhenprofil ausklappen:** Zeigt Statistiken und Höhenverlauf der aktiven
@@ -263,7 +263,34 @@ Apotheken und Erste Hilfe. GPX-Wegpunkte sind schreibgeschützt.
 ![Dialog POI anlegen](images/mapvento-poi_de.png)
 
 Aktiviere **Punkt / POI setzen** und klicke auf die Karte. Wähle ein Symbol,
-gib Titel und Beschreibung ein und bestätige mit **Übernehmen**.
+gib Titel und Beschreibung ein und bestätige mit **Übernehmen**. Wenn eine
+Route aktiv ist, wird der neue POI zunächst dieser Tour zugeordnet; ohne aktive
+Route bleibt er unzugeordnet.
+
+In der Seitenleiste unter **POIs** erscheint jeder Projekt-POI einmal. Dort
+öffnest du mit **Suche**, **Filter** und **Sortieren** die jeweilige
+Bedienung direkt über der Liste. Suche nach Namen und filtere nach Tour oder
+Symbolkategorie; eine Zahl am Filter zeigt aktive Filter an. Sortiere nach
+Name, Tour oder Symbolkategorie auf- oder absteigend. Bei mehreren Touren
+zählt für die Sortierung die alphabetisch erste; unzugeordnete POIs stehen
+dabei zuletzt. Das Auge neben einem POI blendet ihn auf der Karte aus oder
+wieder ein; die Einstellung wird im Projekt gespeichert. Die POI-Liste und
+GPX- und Bildexporte bleiben davon unabhängig.
+
+Über **Touren** in der Liste oder die Tour-Schaltflächen in den
+POI-Eigenschaften kannst du einen POI mehreren Touren zuordnen oder einzelne
+Zuordnungen lösen. Änderungen im Dialog gelten erst mit **Übernehmen**;
+das gilt auch für die Tourzuordnung schreibgeschützter GPX-POIs.
+Beim Löschen einer Route bleibt der POI erhalten und verliert
+nur die Zuordnung zu dieser Tour. Das projektweite Löschen bleibt eine eigene
+Aktion im POI-Editor. Beim Öffnen älterer Projekte bleiben Routen und POIs
+erhalten; POIs aus Projekten vor Version 4 starten zunächst unzugeordnet.
+
+**POI auswählen:** Klicke in der POI-Liste auf den Eintrag oder wähle ihn
+mit der Tastatur. Die Karte zentriert den POI ohne Änderung der Zoomstufe und
+markiert ihn orange. Ein Klick auf einen POI in der Karte öffnet den Editor
+und markiert den Eintrag in der POI-Liste. Verbergen Suche oder Filter den
+POI, werden nur die widersprechenden Einstellungen zurückgesetzt.
 
 **POI bearbeiten:** Öffne den POI per Klick oder mit **Tab** und **Eingabe**.
 Im Dialog kannst du Symbol, Titel und Beschreibung ändern.

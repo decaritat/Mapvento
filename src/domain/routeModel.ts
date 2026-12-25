@@ -61,6 +61,8 @@ export type MapPoint = {
   description: string
   coordinate: Coordinate
   source: 'manual' | 'poi'
+  routeIds: string[]
+  hidden?: boolean
   editable?: boolean
   icon?: PoiIconId
   osmReference?: {
@@ -70,7 +72,7 @@ export type MapPoint = {
 }
 
 export type ProjectFile = {
-  version: 3
+  version: 5
   name: string
   description: string
   routes: Route[]
