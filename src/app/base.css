@@ -307,6 +307,67 @@ textarea:focus {
   z-index: 2;
 }
 
+.sidebar-view-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 3px;
+  margin: 0 0 12px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.sidebar-view-tabs button {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 5px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--muted);
+  background: transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sidebar-view-tabs button[aria-pressed='true'] {
+  border-color: var(--border);
+  color: var(--text);
+  background: var(--panel-raised);
+}
+
+.sidebar-view-tabs button:focus-visible {
+  outline: 2px solid rgba(126, 231, 135, 0.75);
+  outline-offset: 2px;
+}
+
+.sidebar-view-tabs span {
+  color: var(--green);
+  font-size: 0.75rem;
+}
+
+.workspace.sidebar-collapsed .sidebar-view-tabs {
+  gap: 1px;
+  margin-bottom: 8px;
+  padding: 2px;
+}
+
+.workspace.sidebar-collapsed .sidebar-view-tabs button {
+  gap: 0;
+  padding: 5px 1px;
+  font-size: 0;
+}
+
+.workspace.sidebar-collapsed .sidebar-view-tabs span {
+  font-size: 0.75rem;
+}
+
 .sidebar-heading {
   flex: 0 0 auto;
   max-height: 40%;

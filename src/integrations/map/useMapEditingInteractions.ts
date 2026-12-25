@@ -145,6 +145,7 @@ export function useMapEditingInteractions({
           description: '',
           coordinate: projectCoordinate(event.latlng),
           source: 'poi',
+          routeIds: [],
           icon: defaultPoiIcon,
         }
         openPointEditor(point, true, event.originalEvent.clientX, event.originalEvent.clientY)

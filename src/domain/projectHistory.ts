@@ -92,11 +92,21 @@ function apply(project: ProjectFile, change: Change): ProjectFile {
       routes[edit.index] = { ...routes[edit.index], visibility: project.routes[edit.index].visibility }
     }
   }
+  let points = project.points
+  if (change.points) {
+    const visibility = new Map(project.points.map((point) => [point.id, point.hidden]))
+    points = replace(points, change.points).map((point) => {
+      if (!visibility.has(point.id) || point.hidden === visibility.get(point.id)) return point
+      const { hidden: _hidden, ...rest } = point
+      const hidden = visibility.get(point.id)
+      return hidden === undefined ? rest : { ...rest, hidden }
+    })
+  }
   return {
     ...project,
     ...change.properties,
     routes,
-    points: change.points ? replace(project.points, change.points) : project.points,
+    points,
     activeRouteId: remainingActiveRoute(routes, project.activeRouteId, change.preferredRouteId),
   }
 }

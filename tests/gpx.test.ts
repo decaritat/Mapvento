@@ -25,6 +25,7 @@ const points: MapPoint[] = [
     description: 'Wasser <hier>',
     coordinate: [13.405, 52.505],
     source: 'manual',
+    routeIds: [],
   },
 ]
 

@@ -33,6 +33,8 @@ type Props = {
   mapHoveredPoint: ProfilePointDetails | null
   sectionCoordinates?: Coordinate[]
   selectedNode: NodeSelection | null
+  selectedPoiId: string | null
+  selectPoiFromMap: (pointId: string) => void
   contextMenu: MapMenu | null
   setSelectedNode: Dispatch<SetStateAction<NodeSelection | null>>
   setContextMenu: Dispatch<SetStateAction<MapMenu | null>>
@@ -48,7 +50,7 @@ type Props = {
 
 export function useLeafletMap({
   project, editProject, setDragging, activeRoute, layerId, start, units, placesDiagnostics, mapLayerRetry, toolMode, routePropertiesOpen, projectGeneration,
-  mapHoveredPoint: hoveredProfilePoint, sectionCoordinates, selectedNode, contextMenu, setSelectedNode,
+  mapHoveredPoint: hoveredProfilePoint, sectionCoordinates, selectedNode, selectedPoiId, selectPoiFromMap, contextMenu, setSelectedNode,
   setContextMenu, setErrorBanner, setNotice, setCacheWarning, setSearchMessage, openPointEditor,
   appendNode, updateNode, insertNodeAtCoordinate,
 }: Props) {
@@ -102,6 +104,8 @@ export function useLeafletMap({
     routePropertiesOpen,
     toolMode,
     selectedNode,
+    selectedPoiId,
+    selectPoiFromMap,
     selectedNodeRef,
     focusedRouteNodeRef,
     pointerDownRouteNodeRef,
@@ -190,6 +194,10 @@ export function useLeafletMap({
     }
   }
 
+  function focusPointOnMap([longitude, latitude]: Coordinate) {
+    mapRef.current?.panTo([latitude, longitude], { animate: false })
+  }
+
   function focusSearchResultOnMap(result: PlaceSearchResult) {
     const map = mapRef.current
     if (!map) return
@@ -264,5 +272,5 @@ export function useLeafletMap({
     }
   }, [])
 
-  return { mapContainer, exportSourceView, focusRouteOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom: exportSourceView?.zoom ?? 7, osmPlaces }
+  return { mapContainer, exportSourceView, focusRouteOnMap, focusPointOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom: exportSourceView?.zoom ?? 7, osmPlaces }
 }

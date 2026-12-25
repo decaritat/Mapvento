@@ -10,6 +10,8 @@ export type ErrorBanner = {
 
 export type NodeSelection = { routeId: string; nodeId: string }
 
+export type PoiSelection = { pointId: string; source: 'map' | 'list' }
+
 export type MapMenu = {
   x: number
   y: number

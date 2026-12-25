@@ -21,6 +21,7 @@ const point = {
   description: '',
   coordinate: [13, 52],
   source: 'poi',
+  routeIds: [],
   editable: false,
   icon: 'summit',
 }
@@ -94,16 +95,28 @@ describe('project validation', () => {
     expect(normalizeProject({ ...project, mapLayerId: id }).mapLayerId).toBe(id)
   })
 
-  it('round-trips optional overlay selections and preserves older version 1 projects', () => {
+  it('round-trips optional overlay selections and migrates older version 1 projects', () => {
     const saved = { ...project, mapOverlayIds: overlayLayers.map((layer) => layer.id) }
     expect(roundTrip(normalizeProject(roundTrip(saved)))).toEqual(roundTrip(saved))
-    expect(normalizeProject(project).mapOverlayIds).toBeUndefined()
+    const migrated = normalizeProject({
+      ...project,
+      version: 3,
+      points: [{ ...point, routeIds: [route.id] }],
+    })
+    expect(migrated.routes).toHaveLength(1)
+    expect(migrated.points[0]).toMatchObject({
+      id: point.id,
+      name: point.name,
+      coordinate: point.coordinate,
+      routeIds: [],
+    })
+    expect(normalizeProject({ ...project, version: 1 }).mapOverlayIds).toBeUndefined()
     expect(normalizeProject({ ...project, mapOverlayIds: [] }).mapOverlayIds).toEqual([])
   })
 
   it('migrates version 1 and round-trips valid route visibility modes', () => {
     const old = { ...project, version: 1 }
-    expect(normalizeProject(old)).toMatchObject({ version: 3, routes: [{ id: route.id }] })
+    expect(normalizeProject(old)).toMatchObject({ version: 5, routes: [{ id: route.id }] })
     expect(normalizeProject(old).routes[0].visibility).toBeUndefined()
     for (const visibility of ['visible', 'muted', 'hidden']) {
       expect(normalizeProject({ ...project, routes: [{ ...route, visibility }] }).routes[0].visibility)
@@ -113,6 +126,14 @@ describe('project validation', () => {
       .toThrow('visibility')
   })
 
+  it('migrates POIs as visible and validates persisted visibility', () => {
+    const old = normalizeProject({ ...project, version: 4, points: [{ ...point, routeIds: [route.id] }] })
+    expect(old.points[0]).toMatchObject({ routeIds: [route.id] })
+    expect(old.points[0].hidden).toBeUndefined()
+    expect(normalizeProject({ ...project, points: [{ ...point, hidden: true }] }).points[0].hidden).toBe(true)
+    expect(() => normalizeProject({ ...project, points: [{ ...point, hidden: 'yes' }] })).toThrow('hidden')
+  })
+
   it('migrates older projects and preserves valid segment modes', () => {
     for (const version of [1, 2]) {
       const restored = normalizeProject({
@@ -120,7 +141,7 @@ describe('project validation', () => {
         version,
         routes: [{ ...route, nodes: [route.nodes[0], { ...route.nodes[1], segmentMode: 'straight' }] }],
       })
-      expect(restored.version).toBe(3)
+      expect(restored.version).toBe(5)
       expect(restored.routes[0].nodes[1].segmentMode).toBeUndefined()
     }
 
@@ -212,7 +233,7 @@ describe('project validation', () => {
     const empty = { ...initialProject, routes: [], activeRouteId: '' }
     expect(roundTrip(normalizeProject(empty))).toEqual(empty)
     const minimalRoute = { id: 'route-1', name: '', description: '', type: 'hiking', editable: true, nodes: [] }
-    const minimalPoint = { id: 'point-1', name: '', description: '', coordinate: [-180, 90], source: 'manual' }
+    const minimalPoint = { id: 'point-1', name: '', description: '', coordinate: [-180, 90], source: 'manual', routeIds: [] }
     const saved = { ...initialProject, routes: [minimalRoute], points: [minimalPoint] }
     expect(roundTrip(normalizeProject(saved))).toEqual(saved)
   })
@@ -242,7 +263,7 @@ describe('project validation', () => {
     null,
     'project',
     [],
-    { ...project, version: 4 },
+    { ...project, version: 6 },
     { ...project, version: '1' },
     { ...project, version: undefined },
     { ...project, name: null },
@@ -256,6 +277,9 @@ describe('project validation', () => {
     { ...project, routes: [], activeRouteId: 'route-1' },
     { ...project, routes: [route, route] },
     { ...project, points: [point, point] },
+    { ...project, points: [{ ...point, routeIds: ['missing-route'] }] },
+    { ...project, points: [{ ...point, routeIds: ['route-1', 'route-1'] }] },
+    { ...project, points: [{ ...point, routeIds: undefined }] },
   ])('rejects invalid project structure or references: %#', (invalid) => {
     expect(() => normalizeProject(invalid)).toThrow('Ungültiges Projekt')
   })

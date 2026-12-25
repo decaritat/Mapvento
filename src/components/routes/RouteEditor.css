@@ -71,6 +71,52 @@
   overflow: auto;
 }
 
+.poi-route-assignments {
+  min-width: 0;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.poi-route-assignments legend {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.poi-route-assignments > span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.poi-route-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.poi-route-pill {
+  padding: 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--text);
+  background: var(--panel);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.poi-route-pill[aria-pressed='true'] {
+  border-color: var(--green);
+  color: var(--text);
+  background: var(--action-active);
+}
+
+.poi-route-pill:focus-visible {
+  outline: 2px solid var(--action-focus);
+  outline-offset: 2px;
+}
+
 .route-editor-heading {
   display: flex;
   align-items: center;

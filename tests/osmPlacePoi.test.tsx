@@ -25,6 +25,7 @@ describe('OSM place POI preparation', () => {
       description: 'Kleine Gaststätte',
       coordinate: [8.6, 50.1],
       source: 'poi',
+      routeIds: [],
       icon: 'restaurant',
       osmReference: { type: 'way', id: 42 },
     })

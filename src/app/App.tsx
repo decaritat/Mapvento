@@ -18,6 +18,7 @@ import { ImageExportDialog } from '../features/image-export/ImageExportDialog'
 import { RouteEditor } from '../components/routes/RouteEditor'
 import { RouteCreationDialog } from '../components/routes/RouteCreationDialog'
 import { PointEditor } from '../components/points/PointEditor'
+import { PoiList } from '../components/points/PoiList'
 import { MapToolbar } from '../components/map/MapToolbar'
 import { MapContextMenu } from '../components/map/MapContextMenu'
 import { useOnlineMaps } from '../features/online-maps/useOnlineMaps'
@@ -53,6 +54,7 @@ import {
 } from '../domain/routeMetrics'
 import { initialProject } from '../domain/project'
 import { editRouteWaypoints, type WaypointEdit } from '../domain/routeEditing'
+import { removePoiRouteAssignments, setPoiRouteAssignment } from '../domain/poiAssignments'
 import { withRoutingInputs } from '../domain/routeSegments'
 import { remainingActiveRoute, type HistoryDirection } from '../domain/projectHistory'
 import { useProjectHistory } from '../features/project-history/useProjectHistory'
@@ -61,7 +63,7 @@ import { useProjectFiles } from '../features/project-files/useProjectFiles'
 import { uid } from '../domain/uid'
 import { createPoiDraftFromOsmPlace } from '../features/osm-places/poiDraft'
 import type { Place } from '../features/osm-places/places'
-import type { ErrorBanner, MapMenu, NodeSelection, ToolMode } from './appTypes'
+import type { ErrorBanner, MapMenu, NodeSelection, PoiSelection, ToolMode } from './appTypes'
 import { useRouteRouting } from '../features/route-routing/useRouteRouting'
 import { usePlaceSearch } from '../features/geocoding/usePlaceSearch'
 import { useDesktopExit } from '../features/desktop-exit/useDesktopExit'
@@ -119,6 +121,7 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sidebarView, setSidebarView] = useState<'routes' | 'pois'>('routes')
   const [editingProjectName, setEditingProjectName] = useState(false)
   const [projectNameDraft, setProjectNameDraft] = useState('')
   const [projectDescriptionDraft, setProjectDescriptionDraft] = useState('')
@@ -186,6 +189,7 @@ function App() {
     left: number
   } | null>(null)
   const [selectedNode, setSelectedNode] = useState<NodeSelection | null>(null)
+  const [selectedPoi, setSelectedPoi] = useState<PoiSelection | null>(null)
   const [hoveredProfilePoint, setHoveredProfilePoint] = useState<ProfilePointDetails | null>(null)
   const [poiIconPickerOpen, setPoiIconPickerOpen] = useState(false)
   const importInput = useRef<HTMLInputElement>(null)
@@ -195,6 +199,10 @@ function App() {
   const routeMenuPopoverRef = useRef<HTMLDivElement>(null)
   const routeMenuButtonRef = useRef<HTMLButtonElement>(null)
   const routeCardRefs = useRef(new Map<string, HTMLDivElement>())
+  const activeRouteIdForPoi = useRef(project.activeRouteId)
+  useLayoutEffect(() => {
+    activeRouteIdForPoi.current = project.activeRouteId
+  }, [project.activeRouteId])
 
   useLayoutEffect(() => {
     const textarea = projectDescriptionInput.current
@@ -268,6 +276,7 @@ function App() {
   }, [])
 
   const activeRoute = project.routes.find((route) => route.id === project.activeRouteId)
+  if (selectedPoi && !project.points.some((point) => point.id === selectedPoi.pointId)) setSelectedPoi(null)
   if (selectedNode && (selectedNode.routeId !== activeRoute?.id ||
       !activeRoute.nodes.some((node) => node.id === selectedNode.nodeId))) setSelectedNode(null)
   const profile = useRouteProfile(activeRoute, elevationExpanded)
@@ -337,9 +346,15 @@ function App() {
       Math.max(8, window.innerHeight - dialogHeight - 8),
     )
     setPoiIconPickerOpen(false)
+    const draft = isNew
+      ? {
+          ...point,
+          routeIds: activeRouteIdForPoi.current ? [activeRouteIdForPoi.current] : [],
+        }
+      : point
     setPointEditor({
       pointId: point.id,
-      draft: point,
+      draft,
       isNew,
       top,
       left,
@@ -447,11 +462,15 @@ function App() {
     closeSearch,
     searchPlaces,
   } = placeSearch
-  const { mapContainer, exportSourceView, focusRouteOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom, osmPlaces } = useLeafletMap({
+  const selectPoiFromMap = useCallback((pointId: string) => {
+    setSelectedPoi({ pointId, source: 'map' })
+    setSidebarView('pois')
+  }, [])
+  const { mapContainer, exportSourceView, focusRouteOnMap, focusPointOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom, osmPlaces } = useLeafletMap({
     project, editProject, setDragging, activeRoute, layerId, mapLayerRetry, toolMode, routePropertiesOpen, projectGeneration,
     start: initial.settings.start, units: settings.units, placesDiagnostics: settings.developer.placesDiagnostics,
     mapHoveredPoint: hoveredProfilePoint, sectionCoordinates: profile.section?.coordinates,
-    selectedNode, contextMenu, setSelectedNode, setContextMenu,
+    selectedNode, selectedPoiId: selectedPoi?.pointId ?? null, selectPoiFromMap, contextMenu, setSelectedNode, setContextMenu,
     setErrorBanner, setNotice, setCacheWarning, setSearchMessage, openPointEditor, appendNode, updateNode, insertNodeAtCoordinate,
   })
   useEffect(() => {
@@ -462,6 +481,7 @@ function App() {
     setProject((current) => ({ ...current, activeRouteId: route.id }))
     if (route.id !== project.activeRouteId) {
       setSelectedNode(null)
+      setSelectedPoi(null)
       setContextMenu(null)
     }
   }
@@ -524,12 +544,14 @@ function App() {
   }
 
   function deleteRoute({ id: routeId, name }: Route) {
-    const remainingRoutes = project.routes.filter((route) => route.id !== routeId)
-    if (!editProject(`Route „${name}“ gelöscht`, (current) => ({
-      ...current,
-      routes: remainingRoutes,
-      activeRouteId: remainingActiveRoute(remainingRoutes, current.activeRouteId, ''),
-    }))) return
+    if (!editProject(`Route „${name}“ gelöscht`, (current) => {
+      const remainingRoutes = current.routes.filter((route) => route.id !== routeId)
+      return removePoiRouteAssignments({
+        ...current,
+        routes: remainingRoutes,
+        activeRouteId: remainingActiveRoute(remainingRoutes, current.activeRouteId, ''),
+      }, routeId)
+    })) return
     setRouteEditor((current) => (current?.routeId === routeId ? null : current))
     setSelectedNode((current) => (current?.routeId === routeId ? null : current))
     setNotice('Route gelöscht.')
@@ -731,15 +753,15 @@ function App() {
 
   function updatePointDraft(patch: Partial<MapPoint>) {
     setPointEditor((current) =>
-      current && current.draft.editable !== false
+      current && (current.draft.editable !== false || Object.keys(patch).every((key) => key === 'routeIds'))
         ? { ...current, draft: { ...current.draft, ...patch } }
         : current,
     )
   }
 
   function savePointProperties() {
-    if (!pointEditor || pointEditor.draft.editable === false) return
-    const point = {
+    if (!pointEditor) return
+    const point = pointEditor.draft.editable === false ? pointEditor.draft : {
       ...pointEditor.draft,
       name: pointEditor.draft.name.trim() || 'Neuer POI',
       description: pointEditor.draft.description.slice(0, 180),
@@ -768,6 +790,28 @@ function App() {
     }))) return
     setPointEditor(null)
     setNotice('POI gelöscht.')
+  }
+
+  function changePoiRouteAssignment(pointId: string, routeId: string, assigned: boolean) {
+    const accepted = applyProjectEdit((current) => {
+      const point = current.points.find((item) => item.id === pointId)
+      if (!point) return
+      const next = setPoiRouteAssignment(current, pointId, routeId, assigned)
+      if (next === current) return
+      return {
+        project: next,
+        label: `POI „${point.name || 'Unbenannt'}“ ${assigned ? 'Tour zugeordnet' : 'aus Tour entfernt'}`,
+      }
+
+    })
+    if (accepted) setNotice(assigned ? 'POI der Tour zugeordnet.' : 'POI aus der Tour entfernt.')
+  }
+
+  function togglePoiVisibility(pointId: string) {
+    setProject((current) => ({
+      ...current,
+      points: current.points.map((point) => point.id === pointId ? { ...point, hidden: !point.hidden } : point),
+    }))
   }
 
   function confirmDeletePoint() {
@@ -991,16 +1035,31 @@ function App() {
             </div>
           </div>
 
-          <RouteList key={sidebarCollapsed ? 'compact' : 'expanded'} project={project}
-            units={settings.units} compact={sidebarCollapsed}
-            onCreateRoute={openRouteCreationDialog}
-            openRouteMenu={openRouteMenu} setOpenRouteMenu={setOpenRouteMenu}
-            routeMenuRef={routeMenuRef} routeMenuPopoverRef={routeMenuPopoverRef}
-            routeMenuButtonRef={routeMenuButtonRef} routeCardRefs={routeCardRefs}
-            selectRoute={selectRoute} focusRoute={focusRouteOnMap} cycleVisibility={cycleVisibility}
-            openRouteActions={openRouteActions}
-            showRouteProperties={showRouteProperties}             exportRoute={exportRoute}
-            openImageExport={setImageExportRoute} confirmDeleteRoute={confirmDeleteRoute} />
+          <div className="sidebar-view-tabs" role="group" aria-label="Projektinhalte">
+            <button type="button" aria-label={`Routen ${project.routes.length}`} aria-pressed={sidebarView === 'routes'} onClick={() => setSidebarView('routes')}>
+              Routen <span>{project.routes.length}</span>
+            </button>
+            <button type="button" aria-label={`POIs ${project.points.length}`} aria-pressed={sidebarView === 'pois'} onClick={() => setSidebarView('pois')}>
+              POIs <span>{project.points.length}</span>
+            </button>
+          </div>
+          {sidebarView === 'routes'
+            ? <RouteList key={sidebarCollapsed ? 'compact' : 'expanded'} project={project}
+              units={settings.units} compact={sidebarCollapsed}
+              onCreateRoute={openRouteCreationDialog}
+              openRouteMenu={openRouteMenu} setOpenRouteMenu={setOpenRouteMenu}
+              routeMenuRef={routeMenuRef} routeMenuPopoverRef={routeMenuPopoverRef}
+              routeMenuButtonRef={routeMenuButtonRef} routeCardRefs={routeCardRefs}
+              selectRoute={selectRoute} focusRoute={focusRouteOnMap} cycleVisibility={cycleVisibility}
+              openRouteActions={openRouteActions}
+              showRouteProperties={showRouteProperties} exportRoute={exportRoute}
+              openImageExport={setImageExportRoute} confirmDeleteRoute={confirmDeleteRoute} />
+            : <PoiList project={project} compact={sidebarCollapsed} selectedPoi={selectedPoi}
+              onSelectPoi={(point) => {
+                setSelectedPoi({ pointId: point.id, source: 'list' })
+                focusPointOnMap(point.coordinate)
+              }}
+              onRouteAssignment={changePoiRouteAssignment} onToggleVisibility={togglePoiVisibility} />}
           {routeEditor &&
             createPortal(
               <>
@@ -1016,7 +1075,8 @@ function App() {
             createPortal(
               <>
                 <div className="route-editor-backdrop" aria-hidden="true" />
-                <PointEditor key={pointEditor.pointId} point={pointEditor.draft} isNew={pointEditor.isNew}
+                <PointEditor key={pointEditor.pointId} point={pointEditor.draft} routes={project.routes} isNew={pointEditor.isNew}
+                  assignmentChanged={JSON.stringify(pointEditor.draft.routeIds) !== JSON.stringify(project.points.find((point) => point.id === pointEditor.pointId)?.routeIds)}
                   top={pointEditor.top} left={pointEditor.left} poiIconPickerOpen={poiIconPickerOpen}
                   setPoiIconPickerOpen={setPoiIconPickerOpen} updatePointDraft={updatePointDraft}
                   confirmDeletePoint={confirmDeletePoint} savePointProperties={savePointProperties}

@@ -127,8 +127,18 @@ before point-to-point overlap; point coordinates and project data are
 unchanged. The layout is recalculated on zoom, movement, and resize, and returns
 to the default when no collision remains.
 
-Editable POIs can be dragged to change its position. The marker moves locally
-until release; Escape restores its original position.
+POI selection is temporary UI state shared by the sidebar and map. Selecting a
+list entry pans to the POI without changing zoom; selecting a marker opens the
+POI sidebar and editor. Filters hiding the selected marker are cleared. The
+selection does not modify project history and is cleared when its POI disappears
+or the project is replaced.
+
+Each project POI can be hidden on the working map independently of its tours.
+Like route visibility, this saved view setting is outside edit history and is
+preserved when content edits are undone or redone. GPX and image exports retain
+their independent export selection. Editable POIs can be dragged to change
+their position. The marker moves locally until release; Escape restores its
+original position.
 
 The map measurement tool keeps its two points and preview in the Leaflet
 integration, outside the project data. It calculates distance and initial
@@ -213,11 +223,16 @@ the inverse step. Imported GPX data is never reduced this way.
 
 ## Projects and GPX files
 
-The serializable project format is version 3. It stores project metadata,
+The serializable project format is version 5. It stores project metadata,
 routes and their visibility, segment modes and completed segment results,
-points, the selected map layer, and selected overlays. Version 1 and 2 projects
-are migrated; segments without a stored mode follow paths, and version 1 routes
-are visible by default. Project data is
+points with their visibility and route (tour) assignments, the selected map layer, and
+selected overlays. Each route is one tour; no separate tour object is stored.
+Versions 1 through 4 are migrated. Points from versions 1 through 3 start
+unassigned; version 4 assignments are retained. Migrated points are visible.
+Version 1 and 2 routes retain the existing
+segment-mode migration; version 1 routes are visible by default. Invalid or
+duplicate POI route references are rejected. Newly imported single-track GPX
+waypoints are assigned to their imported route. Project data is
 validated and normalized at import boundaries; unsupported versions and
 invalid structures are rejected. The app starts with a new project rather
 than restoring a browser copy. The file adapter confirms a successful

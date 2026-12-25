@@ -1200,6 +1200,7 @@
 
 .route-node.selected,
 .osm-place-marker-wrapper.osm-place-marker-selected .osm-place-marker,
+.point-marker-wrapper.point-marker-selected .point-marker-badge,
 .leaflet-marker-icon:focus-visible .route-node {
   outline: 2px solid #f3a64a;
   outline-offset: 3px;
@@ -1381,16 +1382,9 @@
 }
 
 .poi-icon-picker-options {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 4px);
-  right: 0;
-  left: 0;
   display: grid;
-  max-height: min(340px, 55vh);
   gap: 7px;
   padding: 4px 8px 8px;
-  overflow: auto;
   border: 1px solid var(--border);
   border-radius: 7px;
   background: var(--panel);

@@ -209,10 +209,11 @@ export function useProjectFiles({ project, activeRoute, replaceProject, editProj
       editable: false,
       description: parsed.route.description.slice(0, 180),
     }
+    const waypoints = parsed.waypoints.map((point) => ({ ...point, routeIds: [route.id] }))
     if (!editProject(`GPX „${route.name}“ importiert`, (current) => ({
       ...current,
       routes: [...current.routes, route],
-      points: [...current.points, ...parsed.waypoints],
+      points: [...current.points, ...waypoints],
       activeRouteId: route.id,
     }))) return false
     const waypointNotice = parsed.waypoints.length

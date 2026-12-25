@@ -76,6 +76,7 @@ export function watchPoiMarkerLayout(
   markers: PoiMarkerEntry[],
   routes: PoiRoute[],
   previous: Map<string, PoiPlacement>,
+  isSelected: (pointId: string) => boolean = () => false,
 ) {
   const update = () => {
     const size = map.getSize()
@@ -128,6 +129,7 @@ export function watchPoiMarkerLayout(
       if (!samePlacement(rendered, placement)) {
         marker.setIcon(createPoiMarkerIcon(point, placement))
       }
+      marker.getElement()?.classList.toggle('point-marker-selected', isSelected(point.id))
       previous.set(point.id, placement)
     }
   }

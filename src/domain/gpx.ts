@@ -134,6 +134,7 @@ export function parseGpx(xml: string): ParsedGpx | null {
       description: (waypoint.querySelector('desc')?.textContent?.trim() || '').slice(0, 180),
       coordinate,
       source: 'poi' as const,
+      routeIds: [],
       editable: false,
       icon: defaultPoiIcon,
     }
