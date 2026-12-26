@@ -209,3 +209,39 @@ export function getCumulativeDistances(coordinates: Coordinate[]) {
   }
   return distances
 }
+
+export function getRoutePositionKm(route: Route, coordinate: Coordinate): number | null {
+  const geometry = getDisplayedRouteCoordinates(route)
+  if (geometry.length < 2) return null
+
+  const distances = getCumulativeDistances(geometry)
+  let closestDistanceSquared = Number.POSITIVE_INFINITY
+  let closestPosition = 0
+
+  for (let index = 0; index < geometry.length - 1; index += 1) {
+    const from = geometry[index]
+    const to = geometry[index + 1]
+    const latitudeScale =
+      Math.cos((((from[1] + to[1] + coordinate[1]) / 3) * Math.PI) / 180) || 1
+    const pointX = coordinate[0] * latitudeScale
+    const pointY = coordinate[1]
+    const fromX = from[0] * latitudeScale
+    const fromY = from[1]
+    const deltaX = (to[0] - from[0]) * latitudeScale
+    const deltaY = to[1] - from[1]
+    const segmentLengthSquared = deltaX * deltaX + deltaY * deltaY
+    const fraction = segmentLengthSquared === 0
+      ? 0
+      : Math.min(1, Math.max(0, ((pointX - fromX) * deltaX + (pointY - fromY) * deltaY) / segmentLengthSquared))
+    const distanceSquared =
+      (pointX - fromX - fraction * deltaX) ** 2 +
+      (pointY - fromY - fraction * deltaY) ** 2
+
+    if (distanceSquared < closestDistanceSquared) {
+      closestDistanceSquared = distanceSquared
+      closestPosition = distances[index] + fraction * (distances[index + 1] - distances[index])
+    }
+  }
+
+  return closestPosition
+}

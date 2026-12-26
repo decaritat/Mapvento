@@ -3,6 +3,7 @@ import {
   getCumulativeDistances,
   getDisplayedRouteCoordinates,
   getRouteInsertionIndex,
+  getRoutePositionKm,
   type Route,
 } from '../src/domain/routeModel'
 import {
@@ -126,6 +127,27 @@ describe('route geometry and metrics', () => {
 
     expect(getRouteInsertionIndex(nodes, [1.5, 0.5], geometry)).toBe(2)
     expect(getRouteInsertionIndex(nodes, [2.5, 0], geometry)).toBe(3)
+  })
+
+  it('locates POIs on the displayed route and chooses the first equally near position', () => {
+    const route = createRoute()
+    route.geometry = [[0, 0], [0, 1], [2, 1], [2, 0]]
+    const position = getRoutePositionKm(route, [1, 1.01])
+    expect(position).not.toBeNull()
+    expect(position!).toBeGreaterThan(getCumulativeDistances(route.geometry)[1])
+
+    route.geometry = [[0, 0], [1, 0], [0, 0], [1, 0]]
+    const repeatedPathPosition = getRoutePositionKm(route, [0.5, 0.1])
+    expect(repeatedPathPosition).toBeCloseTo(getCumulativeDistances([[0, 0], [1, 0]])[1] / 2)
+  })
+
+  it('returns no route position when the displayed path has no segment', () => {
+    const route = createRoute()
+    route.nodes = []
+    delete route.geometry
+    expect(getRoutePositionKm(route, [0, 0])).toBeNull()
+    route.nodes = [{ id: 'only', coordinate: [0, 0] }]
+    expect(getRoutePositionKm(route, [0, 0])).toBeNull()
   })
 
   it('handles multiple and coincident waypoints on a single geometry segment', () => {

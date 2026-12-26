@@ -1,5 +1,5 @@
 import { cartoSymbols } from './poiCartoSymbols'
-import { POI_ICON_IDS, type PoiIconId } from '../../domain/poiIconIds'
+import { defaultPoiIcon, POI_ICON_IDS, type PoiIconId } from '../../domain/poiIconIds'
 
 type PoiIconDefinition = {
   id: PoiIconId
@@ -119,6 +119,13 @@ export const POI_ICON_CATEGORIES = [
     ],
   },
 ] as const
+
+export function getPoiIconCategory(value: unknown) {
+  const iconId = value ?? defaultPoiIcon
+  return POI_ICON_CATEGORIES.find((category) =>
+    category.icons.some((icon) => icon.id === iconId),
+  )
+}
 
 const legacyIcons: readonly PoiIconDefinition[] = [
   {

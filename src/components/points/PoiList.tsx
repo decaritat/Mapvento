@@ -1,20 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PoiSelection } from '../../app/appTypes'
 import type { MapPoint, ProjectFile } from '../../domain/routeModel'
-import { defaultPoiIcon } from '../../domain/poiIconIds'
-import { getPoiIcon, poiIconSvg, POI_ICON_CATEGORIES } from '../../integrations/map/poiIcons'
+import { getPoiIcon, getPoiIconCategory, poiIconSvg, POI_ICON_CATEGORIES } from '../../integrations/map/poiIcons'
 import './PoiList.css'
 
 type Panel = 'search' | 'filter' | 'sort'
 type SortBy = 'name' | 'route' | 'category'
 const collator = new Intl.Collator('de', { sensitivity: 'base', numeric: true })
-
-function categoryFor(point: MapPoint) {
-  const iconId = point.icon ?? defaultPoiIcon
-  return POI_ICON_CATEGORIES.find((category) =>
-    category.icons.some((icon) => icon.id === iconId),
-  )
-}
 
 export function PoiList({
   project,
@@ -55,7 +47,7 @@ export function PoiList({
       if (query.trim() && !point.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) setQuery('')
       if ((activeRouteFilter === 'unassigned' && point.routeIds.length > 0) ||
         (activeRouteFilter !== 'all' && activeRouteFilter !== 'unassigned' && !point.routeIds.includes(activeRouteFilter))) setRouteFilter('all')
-      if (categoryFilter !== 'all' && categoryFor(point)?.id !== categoryFilter) setCategoryFilter('all')
+      if (categoryFilter !== 'all' && getPoiIconCategory(point.icon)?.id !== categoryFilter) setCategoryFilter('all')
     }
   }
   const routesById = useMemo(() => new Map(project.routes.map((route) => [route.id, route.name])), [project.routes])
@@ -65,11 +57,11 @@ export function PoiList({
       if (normalizedQuery && !point.name.toLocaleLowerCase().includes(normalizedQuery)) return false
       if (activeRouteFilter === 'unassigned' && point.routeIds.length > 0) return false
       if (activeRouteFilter !== 'all' && activeRouteFilter !== 'unassigned' && !point.routeIds.includes(activeRouteFilter)) return false
-      return categoryFilter === 'all' || categoryFor(point)?.id === categoryFilter
+      return categoryFilter === 'all' || getPoiIconCategory(point.icon)?.id === categoryFilter
     })
     const sortKey = (point: MapPoint): string | undefined => {
       if (sortBy === 'name') return point.name
-      if (sortBy === 'category') return categoryFor(point)?.label
+      if (sortBy === 'category') return getPoiIconCategory(point.icon)?.label
       return point.routeIds.map((id) => routesById.get(id)).filter((name): name is string => name !== undefined)
         .sort(collator.compare)[0]
     }
@@ -182,7 +174,7 @@ export function PoiList({
         {filteredPoints.length === 0
           ? <p className="poi-list-empty">{project.points.length ? 'Keine passenden POIs gefunden.' : 'Noch keine POIs im Projekt.'}</p>
           : filteredPoints.map((point) => {
-            const category = categoryFor(point)
+            const category = getPoiIconCategory(point.icon)
             return (
               <article className={`poi-list-entry${selectedPoi?.pointId === point.id ? ' selected' : ''}`}
                 key={point.id} ref={selectedPoi?.pointId === point.id ? selectedEntryRef : undefined}>

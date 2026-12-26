@@ -464,7 +464,6 @@ function App() {
   } = placeSearch
   const selectPoiFromMap = useCallback((pointId: string) => {
     setSelectedPoi({ pointId, source: 'map' })
-    setSidebarView('pois')
   }, [])
   const { mapContainer, exportSourceView, focusRouteOnMap, focusPointOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom, osmPlaces } = useLeafletMap({
     project, editProject, setDragging, activeRoute, layerId, mapLayerRetry, toolMode, routePropertiesOpen, projectGeneration,
@@ -1053,6 +1052,11 @@ function App() {
               selectRoute={selectRoute} focusRoute={focusRouteOnMap} cycleVisibility={cycleVisibility}
               openRouteActions={openRouteActions}
               showRouteProperties={showRouteProperties} exportRoute={exportRoute}
+              selectedPoi={selectedPoi}
+              onSelectPoi={(point) => {
+                setSelectedPoi({ pointId: point.id, source: 'list' })
+                focusPointOnMap(point.coordinate)
+              }}
               openImageExport={setImageExportRoute} confirmDeleteRoute={confirmDeleteRoute} />
             : <PoiList project={project} compact={sidebarCollapsed} selectedPoi={selectedPoi}
               onSelectPoi={(point) => {

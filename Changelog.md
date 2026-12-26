@@ -10,6 +10,7 @@ once released versions are maintained.
 
 ### Added
 
+- Show assigned POIs in collapsible route cards with sorting by name, symbol category, and route position.
 - Assign project POIs to multiple tours, search and select them in a compact list, and control their map visibility.
   Migrate existing projects with POI assignments and visibility preserved where available.
 
