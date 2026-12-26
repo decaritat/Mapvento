@@ -1,18 +1,61 @@
 import { createPortal } from 'react-dom'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { formatRouteMetrics, routeMetrics } from '../../domain/routeMetrics'
+import { getRoutePositionKm, type MapPoint } from '../../domain/routeModel'
+import type { PoiSelection } from '../../app/appTypes'
 import type { Units } from '../../domain/settings'
 import { DEFAULT_ROUTE_COLOR, getDisplayedRouteCoordinates, type ProjectFile, type Route } from '../../domain/routeModel'
+import { getPoiIcon, getPoiIconCategory, poiIconSvg } from '../../integrations/map/poiIcons'
 
 type RouteMenu = { routeId: string; top: number; left: number }
+type PoiSortBy = 'name' | 'category' | 'route'
+type PoiSort = { by: PoiSortBy; ascending: boolean }
+const defaultPoiSort: PoiSort = { by: 'route', ascending: true }
+const poiNameCollator = new Intl.Collator('de', { sensitivity: 'base', numeric: true })
+
+function sortRoutePois(points: MapPoint[], route: Route, sort: PoiSort) {
+  const indexed = points.map((point, index) => ({
+    point,
+    index,
+    routePosition: getRoutePositionKm(route, point.coordinate),
+    category: getPoiIconCategory(point.icon)?.label,
+  }))
+  const hasRoutePosition = indexed.some((entry) => entry.routePosition !== null)
+  const routePositionFor = (entry: typeof indexed[number]) =>
+    hasRoutePosition ? entry.routePosition : entry.index
+
+  return indexed.sort((a, b) => {
+    let comparison = 0
+    if (sort.by === 'name') {
+      comparison = poiNameCollator.compare(a.point.name, b.point.name)
+    } else if (sort.by === 'category') {
+      if (a.category === undefined || b.category === undefined) {
+        if (a.category !== b.category) return a.category === undefined ? 1 : -1
+      } else {
+        comparison = poiNameCollator.compare(a.category, b.category)
+      }
+    } else {
+      const aPosition = routePositionFor(a)
+      const bPosition = routePositionFor(b)
+      comparison = aPosition === null || bPosition === null
+        ? aPosition === bPosition ? 0 : aPosition === null ? 1 : -1
+        : aPosition - bPosition
+    }
+    return comparison === 0 ? a.index - b.index : comparison * (sort.ascending ? 1 : -1)
+  }).map(({ point }) => point)
+}
+
 export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuRef, routeMenuPopoverRef,
   routeMenuButtonRef, routeCardRefs, selectRoute, focusRoute, cycleVisibility, openRouteActions, showRouteProperties, exportRoute, compact,
+  selectedPoi, onSelectPoi,
   openImageExport, confirmDeleteRoute, onCreateRoute, units }: {
   units: Units
   compact: boolean
   onCreateRoute: () => void
   project: ProjectFile
+  selectedPoi: PoiSelection | null
+  onSelectPoi: (point: MapPoint) => void
   openRouteMenu: RouteMenu | null
   setOpenRouteMenu: Dispatch<SetStateAction<RouteMenu | null>>
   routeMenuRef: RefObject<HTMLDivElement | null>
@@ -38,6 +81,31 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
   const tooltipMetrics = tooltipRoute
     ? formatRouteMetrics(routeMetrics(tooltipRoute), units)
     : undefined
+  const [poiSorts, setPoiSorts] = useState<Record<string, PoiSort>>({})
+  const routePois = useMemo(() => new Map(project.routes.map((route) => {
+    const sort = poiSorts[route.id] ?? defaultPoiSort
+    const points = project.points.filter((point) => point.routeIds.includes(route.id))
+    return [route.id, sortRoutePois(points, route, sort)] as const
+  })), [poiSorts, project.points, project.routes])
+
+  function choosePoiSort(routeId: string, by: PoiSortBy) {
+    setPoiSorts((current) => {
+      const sort = current[routeId] ?? defaultPoiSort
+      return {
+        ...current,
+        [routeId]: sort.by === by
+          ? { by, ascending: !sort.ascending }
+          : { by, ascending: true },
+      }
+    })
+  }
+
+  function togglePoiSortDirection(routeId: string) {
+    setPoiSorts((current) => {
+      const sort = current[routeId] ?? defaultPoiSort
+      return { ...current, [routeId]: { ...sort, ascending: !sort.ascending } }
+    })
+  }
 
   function showTooltip(routeId: string, trigger: HTMLButtonElement) {
     if (!compact) return
@@ -85,6 +153,8 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
                   ? 'Aktuell grau dargestellt'
                   : 'Aktuell ausgeblendet'
               const routeType = route.gpxType ?? (route.type === 'hiking' ? 'Wandern' : 'Radfahren')
+              const points = routePois.get(route.id) ?? []
+              const poiSort = poiSorts[route.id] ?? defaultPoiSort
               return (
                 <div className={`route-entry ${active ? 'selected' : ''}`} key={route.id}>
                   <div
@@ -119,6 +189,9 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
                               </span>
                             )}
                           </span>
+                          {route.description && (
+                            <span className="route-card-description">{route.description}</span>
+                          )}
                           {(route.editable || route.gpxType) && (
                             <span className="route-card-meta">
                               {route.gpxType ??
@@ -206,6 +279,80 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
                       </div>
                     </span>
                   </div>
+                  <details className="route-pois">
+                    <summary aria-label={`POIs für ${route.name}, ${points.length} ${points.length === 1 ? 'POI' : 'POIs'}`}>
+                      <span>POIs</span>
+                      <span className="route-poi-count">{points.length}</span>
+                    </summary>
+                    <div className="route-poi-sort" role="group" aria-label={`POIs für ${route.name} sortieren`}>
+                      <button
+                        type="button"
+                        className="route-poi-sort-button"
+                        aria-label={`Nach Name sortieren${poiSort.by === 'name' ? `, ${poiSort.ascending ? 'aufsteigend' : 'absteigend'}` : ''}`}
+                        title="Nach Name sortieren"
+                        aria-pressed={poiSort.by === 'name'}
+                        onClick={() => choosePoiSort(route.id, 'name')}
+                      >
+                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16 7 5l4 11M4.5 12h5M13 6h5M13 10h4M13 14h3" /></svg>
+                      </button>
+                      <button
+                        type="button"
+                        className="route-poi-sort-button"
+                        aria-label={`Nach Symbolkategorie sortieren${poiSort.by === 'category' ? `, ${poiSort.ascending ? 'aufsteigend' : 'absteigend'}` : ''}`}
+                        title="Nach Symbolkategorie sortieren"
+                        aria-pressed={poiSort.by === 'category'}
+                        onClick={() => choosePoiSort(route.id, 'category')}
+                      >
+                        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="5" r="2" /><circle cx="5" cy="15" r="2" /><path d="M10 5h7M10 10h7M10 15h7" /></svg>
+                      </button>
+                      <button
+                        type="button"
+                        className="route-poi-sort-button"
+                        aria-label={`Entlang der Route sortieren${poiSort.by === 'route' ? `, ${poiSort.ascending ? 'aufsteigend' : 'absteigend'}` : ''}`}
+                        title="Entlang der Route sortieren"
+                        aria-pressed={poiSort.by === 'route'}
+                        onClick={() => choosePoiSort(route.id, 'route')}
+                      >
+                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15h4l3-8 3 6h4" /><circle cx="3" cy="15" r="1" /><circle cx="17" cy="13" r="1" /></svg>
+                      </button>
+                      <button
+                        type="button"
+                        className="route-poi-sort-button"
+                        aria-label={`Sortierreihenfolge ${poiSort.ascending ? 'aufsteigend' : 'absteigend'}`}
+                        title="Sortierreihenfolge umkehren"
+                        onClick={() => togglePoiSortDirection(route.id)}
+                      >
+                        <svg viewBox="0 0 20 20" aria-hidden="true">
+                          <path d={poiSort.ascending ? 'M6 16V4m-3 3 3-3 3 3M14 4v12m-3-3 3 3 3-3' : 'M6 4v12m-3-3 3 3 3-3M14 16V4m-3 3 3-3 3 3'} />
+                        </svg>
+                      </button>
+                    </div>
+                    <div className="route-poi-content">
+                      {points.length === 0
+                        ? <p className="route-poi-empty">Noch keine POIs dieser Tour zugeordnet.</p>
+                        : <ul className="route-poi-items">
+                          {points.map((point) => {
+                            const category = getPoiIconCategory(point.icon)?.label ?? 'Ohne Symbolkategorie'
+                            const selected = selectedPoi?.pointId === point.id
+                            return (
+                              <li key={point.id}>
+                                <button
+                                  className={`route-poi-item${selected ? ' selected' : ''}`}
+                                  type="button"
+                                  aria-label={`${point.name || 'Unbenannter POI'}, ${category}`}
+                                  aria-pressed={selected}
+                                  title={`${point.name || 'Unbenannter POI'} · ${category}`}
+                                  onClick={() => onSelectPoi(point)}
+                                >
+                                  <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: poiIconSvg(getPoiIcon(point.icon), 'route-poi-icon') }} />
+                                  <span>{point.name || 'Unbenannter POI'}</span>
+                                </button>
+                              </li>
+                            )
+                          })}
+                        </ul>}
+                    </div>
+                  </details>
                 </div>
               )
             })}

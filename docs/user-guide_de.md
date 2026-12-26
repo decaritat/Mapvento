@@ -277,6 +277,15 @@ dabei zuletzt. Das Auge neben einem POI blendet ihn auf der Karte aus oder
 wieder ein; die Einstellung wird im Projekt gespeichert. Die POI-Liste und
 GPX- und Bildexporte bleiben davon unabhängig.
 
+In der Ansicht **Routen** kannst du in jeder Routenkarte den Bereich **POIs**
+aufklappen. Dort erscheinen die dieser Tour zugeordneten POIs; geteilte POIs
+stehen in jeder zugeordneten Route. Sortiere mit den Symbolschaltflächen nach
+Name, Symbolkategorie oder Position auf der angezeigten Route, jeweils auf-
+oder absteigend. Für die Routenposition zählt die nächstgelegene Stelle; bei
+gleichem Abstand die erste in Routenrichtung. Ist keine nutzbare Route
+vorhanden, bleibt die gespeicherte Projekt-Reihenfolge maßgeblich. Sortieren
+und Aufklappen ändern keine Zuordnungen.
+
 Über **Touren** in der Liste oder die Tour-Schaltflächen in den
 POI-Eigenschaften kannst du einen POI mehreren Touren zuordnen oder einzelne
 Zuordnungen lösen. Änderungen im Dialog gelten erst mit **Übernehmen**;
@@ -288,9 +297,10 @@ erhalten; POIs aus Projekten vor Version 4 starten zunächst unzugeordnet.
 
 **POI auswählen:** Klicke in der POI-Liste auf den Eintrag oder wähle ihn
 mit der Tastatur. Die Karte zentriert den POI ohne Änderung der Zoomstufe und
-markiert ihn orange. Ein Klick auf einen POI in der Karte öffnet den Editor
-und markiert den Eintrag in der POI-Liste. Verbergen Suche oder Filter den
-POI, werden nur die widersprechenden Einstellungen zurückgesetzt.
+markiert ihn orange. Ein Klick auf einen POI in der Karte öffnet den Editor,
+ohne die aktuelle Seitenleistenansicht zu wechseln. Ist die projektweite
+POI-Liste geöffnet, markiert sie den ausgewählten Eintrag. Verbergen Suche oder
+Filter den POI, werden nur die widersprechenden Einstellungen zurückgesetzt.
 
 **POI bearbeiten:** Öffne den POI per Klick oder mit **Tab** und **Eingabe**.
 Im Dialog kannst du Symbol, Titel und Beschreibung ändern.

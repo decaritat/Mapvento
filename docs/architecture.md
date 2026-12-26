@@ -129,9 +129,19 @@ to the default when no collision remains.
 
 POI selection is temporary UI state shared by the sidebar and map. Selecting a
 list entry pans to the POI without changing zoom; selecting a marker opens the
-POI sidebar and editor. Filters hiding the selected marker are cleared. The
+editor without changing the current sidebar view. The POI list marks a
+map-selected entry when that view is open, clearing filters that hide it. The
 selection does not modify project history and is cleared when its POI disappears
 or the project is replaced.
+
+Each route card has a collapsed POI list containing that route's assignments.
+Its sort mode and direction are temporary UI state. Route-position sorting
+projects each POI onto the nearest segment of the displayed route; equal
+distances choose the earliest position in route direction. If the displayed
+path has no segment, the persisted project-point order is used. Equal sort keys
+otherwise preserve that order, and shared POIs are positioned independently
+for each route. These view operations do not change assignments or project
+history.
 
 Each project POI can be hidden on the working map independently of its tours.
 Like route visibility, this saved view setting is outside edit history and is
