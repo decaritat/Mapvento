@@ -204,26 +204,25 @@ export function useProjectFiles({ project, activeRoute, replaceProject, editProj
       reportProblem('Die GPX-Datei konnte nicht gelesen werden. Bitte eine gültige GPX-Datei auswählen.')
       return false
     }
-    const route = {
-      ...parsed.route,
-      editable: false,
-      description: parsed.route.description.slice(0, 180),
-    }
-    const waypoints = parsed.waypoints.map((point) => ({ ...point, routeIds: [route.id] }))
-    if (!editProject(`GPX „${route.name}“ importiert`, (current) => ({
+    const { routes, waypoints, skippedWaypoints } = parsed
+    const firstRoute = routes[0]
+    const singleTrack = routes.length === 1
+    const label = singleTrack ? `GPX „${firstRoute.name}“ importiert` : `GPX mit ${routes.length} Touren importiert`
+    if (!editProject(label, (current) => ({
       ...current,
-      routes: [...current.routes, route],
+      routes: [...current.routes, ...routes],
       points: [...current.points, ...waypoints],
-      activeRouteId: route.id,
+      activeRouteId: firstRoute.id,
     }))) return false
-    const waypointNotice = parsed.waypoints.length
-      ? ` ${parsed.waypoints.length} GPX-Wegpunkt${parsed.waypoints.length === 1 ? '' : 'e'} als POI übernommen.`
+    const waypointNotice = waypoints.length
+      ? ` ${waypoints.length} GPX-Wegpunkt${waypoints.length === 1 ? '' : 'e'} als POI übernommen.`
       : ''
-    const skippedWaypointNotice = parsed.skippedWaypoints
-      ? ` ${parsed.skippedWaypoints} ungültige GPX-Wegpunkte übersprungen.`
-      : ''
-    const message = `GPX schreibgeschützt importiert.${waypointNotice}${skippedWaypointNotice}`
-    if (parsed.skippedWaypoints) reportProblem(`${message} Bitte die Quelldatei prüfen.`)
+    const skippedWaypointNotice = skippedWaypoints === 1
+      ? ' 1 ungültiger GPX-Wegpunkt übersprungen.'
+      : skippedWaypoints ? ` ${skippedWaypoints} ungültige GPX-Wegpunkte übersprungen.` : ''
+    const success = singleTrack ? 'GPX schreibgeschützt importiert.' : `${routes.length} Touren schreibgeschützt importiert.`
+    const message = `${success}${waypointNotice}${skippedWaypointNotice}`
+    if (skippedWaypoints) reportProblem(`${message} Bitte die Quelldatei prüfen.`)
     else setNotice(message)
     return true
   }

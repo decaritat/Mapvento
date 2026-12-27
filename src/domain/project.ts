@@ -2,6 +2,7 @@ import { getDisplayedRouteCoordinates, PROJECT_VERSION, type Coordinate, type Ma
 import { isPoiIconId } from './poiIconIds'
 import { DEFAULT_LAYER_ID, isPersistableLayerId, isPersistableOverlayId } from './mapLayers'
 import { VISIBILITY_STATES } from './visibility'
+import { matchesOriginalGpxTrack } from './gpx'
 
 const initialRoute: Route = {
   id: 'route-1',
@@ -123,8 +124,9 @@ function timestamp(value: unknown, path: string): string | null {
   return result
 }
 
-function route(value: unknown, path: string, currentFormat: boolean): Route {
+function route(value: unknown, path: string, version: number): Route {
   const data = object(value, path)
+  const currentFormat = version >= 3
   const nodes = array(data.nodes, `${path}.nodes`, (item, itemPath) => node(item, itemPath, currentFormat))
   uniqueIds(nodes, `${path}.nodes`)
   const geometry = optional(data.geometry, `${path}.geometry`, (item, itemPath) =>
@@ -208,6 +210,13 @@ function route(value: unknown, path: string, currentFormat: boolean): Route {
   if (timestamps && timestamps.length !== coordinateCount) {
     invalid(`${path}.timestamps`, 'muss zur Routengeometrie passen.')
   }
+  if (version >= 7 && data.originalGpxTrack !== undefined) {
+    const track = string(data.originalGpxTrack, `${path}.originalGpxTrack`)
+    if (result.editable || !geometry || !matchesOriginalGpxTrack(track, geometry)) {
+      invalid(`${path}.originalGpxTrack`, 'muss einen gültigen GPX-Track passend zur schreibgeschützten Route enthalten.')
+    }
+    result.originalGpxTrack = track
+  }
   return result
 }
 
@@ -252,11 +261,10 @@ function point(value: unknown, path: string, version: number): MapPoint {
 export function normalizeProject(value: unknown, onLayerFallback?: (message: string) => void): ProjectFile {
   const data = object(value, 'Projekt')
   const { version } = data
-  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== PROJECT_VERSION) {
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== PROJECT_VERSION) {
     invalid('version', 'wird nicht unterstützt.')
   }
-  const currentFormat = version >= 3
-  const routes = array(data.routes, 'routes', (item, path) => route(item, path, currentFormat))
+  const routes = array(data.routes, 'routes', (item, path) => route(item, path, version))
   const points = array(data.points, 'points', (item, path) => point(item, path, version))
   uniqueIds(routes, 'routes')
   uniqueIds(points, 'points')

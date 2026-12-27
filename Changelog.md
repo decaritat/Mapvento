@@ -15,6 +15,7 @@ once released versions are maintained.
 - Assign project POIs to multiple tours, search and select them in a compact list, and show, dim, or hide them on the map.
   Each route controls its tour's visibility; shared POIs follow the most visible assigned tour, limited by their own setting.
   Migrate existing projects with POI assignments and visibility preserved where available.
+  Import each GPX track as a separate tour in file order, preserve its original track data, and assign file-level waypoints to every imported tour without duplicating them.
 
 ## [0.5.0] - 2026-12-19
 

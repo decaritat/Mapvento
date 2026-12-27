@@ -116,7 +116,7 @@ describe('project validation', () => {
 
   it('migrates version 1 and round-trips valid route visibility modes', () => {
     const old = { ...project, version: 1 }
-    expect(normalizeProject(old)).toMatchObject({ version: 6, routes: [{ id: route.id }] })
+    expect(normalizeProject(old)).toMatchObject({ version: 7, routes: [{ id: route.id }] })
     expect(normalizeProject(old).routes[0].visibility).toBeUndefined()
     for (const visibility of ['visible', 'muted', 'hidden']) {
       expect(normalizeProject({ ...project, routes: [{ ...route, visibility }] }).routes[0].visibility)
@@ -134,7 +134,7 @@ describe('project validation', () => {
   ])('migrates v$version POIs with hidden=$hidden without changing their assignments', ({ version, hidden, expected }) => {
     const routes = [{ ...route, visibility: 'muted' }]
     const restored = normalizeProject({ ...project, version, routes, points: [{ ...point, routeIds: [route.id], hidden }] })
-    expect(restored.version).toBe(6)
+    expect(restored.version).toBe(7)
     expect(restored.routes[0].visibility).toBe('muted')
     expect(restored.points[0].routeIds).toEqual([route.id])
     expect(restored.points[0].visibility).toBe(expected)
@@ -162,7 +162,7 @@ describe('project validation', () => {
         version,
         routes: [{ ...route, nodes: [route.nodes[0], { ...route.nodes[1], segmentMode: 'straight' }] }],
       })
-      expect(restored.version).toBe(6)
+      expect(restored.version).toBe(7)
       expect(restored.routes[0].nodes[1].segmentMode).toBeUndefined()
     }
 
@@ -266,11 +266,28 @@ describe('project validation', () => {
     expect(imported).not.toBeNull()
     const saved = {
       ...initialProject,
-      routes: [imported!.route],
+      routes: imported!.routes,
       points: imported!.waypoints,
-      activeRouteId: imported!.route.id,
+      activeRouteId: imported!.routes[0].id,
     }
     expect(roundTrip(normalizeProject(roundTrip(saved)))).toEqual(roundTrip(saved))
+  })
+
+  it('migrates legacy imports without inventing original track data', () => {
+    const legacy = normalizeProject({ ...project, version: 6, routes: [{ ...route, editable: false }] })
+    expect(legacy.version).toBe(7)
+    expect(legacy.routes[0]).toMatchObject({ editable: false, geometry: route.geometry })
+    expect(legacy.routes[0]).not.toHaveProperty('originalGpxTrack')
+  })
+
+  it.each([
+    '<trk><broken></trk>',
+    '<trk><trkseg><trkpt lat="91" lon="13"/></trkseg></trk>',
+    '<trk><trkseg><trkpt lat="52" lon="13"/><trkpt lat="54" lon="14"/></trkseg></trk>',
+    1,
+  ])('rejects invalid or mismatched original GPX track data: %s', (originalGpxTrack) => {
+    expect(() => normalizeProject({ ...project, routes: [{ ...route, editable: false, originalGpxTrack }] }))
+      .toThrow('routes[0].originalGpxTrack')
   })
 
   it('retains the existing 180-character project and route description limit', () => {
@@ -284,7 +301,7 @@ describe('project validation', () => {
     null,
     'project',
     [],
-    { ...project, version: 7 },
+    { ...project, version: 8 },
     { ...project, version: '1' },
     { ...project, version: undefined },
     { ...project, name: null },

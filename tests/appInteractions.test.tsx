@@ -429,6 +429,43 @@ describe('application interactions', () => {
     }
   })
 
+  it('imports all GPX tracks in one undo step with a shared POI', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(<App />))
+      const text = vi.fn(async () => `<gpx>
+        <wpt lat="49" lon="8"><name>Wasser</name></wpt><wpt lat="91" lon="8"/>
+        <trk><name>Etappe B</name><trkseg><trkpt lat="49" lon="8"/><trkpt lat="50" lon="9"/></trkseg></trk>
+        <trk><name>Etappe A</name><trkseg><trkpt lat="50" lon="9"/><trkpt lat="51" lon="10"/></trkseg></trk>
+      </gpx>`)
+      const input = container.querySelector<HTMLInputElement>('input[accept^=".gpx"]')!
+      Object.defineProperty(input, 'files', { value: [{ text }] })
+      await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })) })
+      expect(container.textContent).toContain('1 ungültiger GPX-Wegpunkt übersprungen.')
+      const routes = () => Array.from(container.querySelectorAll('.route-entry'), (entry) => entry.textContent)
+      expect(routes()).toEqual([expect.stringContaining(initialProject.routes[0].name), expect.stringContaining('Etappe B'), expect.stringContaining('Etappe A')])
+      expect(container.querySelector('.route-entry.selected')?.textContent).toContain('Etappe B')
+      await act(async () => button(container, 'Rückgängig: GPX mit 2 Touren importiert').click())
+      expect(routes()).toHaveLength(1)
+      expect(container.querySelector('.point-marker')).toBeNull()
+      await act(async () => button(container, 'Wiederholen: GPX mit 2 Touren importiert').click())
+      expect(text).toHaveBeenCalledOnce()
+      expect(routes()).toHaveLength(3)
+      await act(async () => button(container, 'POIs 1').click())
+      const poi = container.querySelector('.poi-list-entry')!
+      expect(poi.textContent).toContain('Wasser')
+      await act(async () => poi.querySelector('summary')!.click())
+      expect(Array.from(poi.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'), ({ checked }) => checked))
+        .toEqual([false, true, true])
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
   it('updates the map when its container changes size and disconnects on unmount', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     let notify!: ResizeObserverCallback

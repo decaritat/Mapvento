@@ -432,9 +432,18 @@ die Analyse. Die Auswahl wird nicht im Projekt gespeichert.
 
 ### GPX importieren und exportieren
 
-Über **+ → GPX-Datei importieren** kannst du eine GPX-Datei als Route
-hinzufügen. Importierte GPX-Routen und deren Wegpunkte sind schreibgeschützt;
-die Route kann nicht in Mapvento bearbeitet oder als GPX exportiert werden.
+Über **+ → GPX-Datei importieren** fügst du pro Track eine Tour hinzu.
+Die Touren erscheinen in der Reihenfolge der Datei. Standard-GPX speichert
+Wegpunkte auf Dateiebene, nicht pro Track. Mapvento legt jeden gültigen
+Wegpunkt daher einmal als POI an und ordnet ihn allen Touren aus dieser Datei
+zu. Die Zuordnung kannst du später ändern.
+
+Enthält ein Track keine Punkte oder ungültige Koordinaten, wird die gesamte
+Datei abgelehnt. Ungültige Wegpunkte werden dagegen mit einem Hinweis
+übersprungen. Du kannst den gesamten Import mit einem Schritt rückgängig machen.
+Importierte Strecken und Wegpunkte sind schreibgeschützt. Die ursprünglichen
+Trackdaten bleiben in der Projektdatei erhalten; der GPX-Export importierter
+Touren ist noch nicht verfügbar.
 Eigene, bearbeitbare Routen lassen sich über **⋮ → GPX exportieren** als
 `.gpx`-Datei ausgeben. Projekt- und Routenname sowie Beschreibung werden
 beim Export übernommen.

@@ -2,7 +2,7 @@ import type { PoiIconId } from './poiIconIds'
 import type { Visibility } from './visibility'
 
 export const DEFAULT_ROUTE_COLOR = '#7ee787'
-export const PROJECT_VERSION = 6
+export const PROJECT_VERSION = 7
 
 export type RouteType = 'hiking' | 'cycling'
 export type DistanceMarkerMode = 'auto' | 'manual'
@@ -29,6 +29,7 @@ export type Route = {
   description: string
   type: RouteType
   gpxType?: string
+  originalGpxTrack?: string
   color?: string
   customColor?: string
   editable: boolean
