@@ -30,7 +30,7 @@ describe('project POI list', () => {
     document.body.append(container)
     const root = createRoot(container)
     try {
-      await act(async () => root.render(<PoiList project={project} compact={false} selectedPoi={null} onSelectPoi={vi.fn()} onRouteAssignment={vi.fn()} onToggleVisibility={vi.fn()} />))
+      await act(async () => root.render(<PoiList project={project} compact={false} selectedPoi={null} onSelectPoi={vi.fn()} onRouteAssignment={vi.fn()} onCycleVisibility={vi.fn()} />))
       expect(container.querySelectorAll('.poi-list-entry')).toHaveLength(points.length)
       expect(container.querySelector('.poi-control-panel')).toBeNull()
 
@@ -114,7 +114,7 @@ describe('project POI list', () => {
       })
     }
     try {
-      await act(async () => root.render(<PoiList project={{ ...project, points: [shared, ...points.slice(1), pond] }} compact={false} selectedPoi={null} onSelectPoi={vi.fn()} onRouteAssignment={vi.fn()} onToggleVisibility={vi.fn()} />))
+      await act(async () => root.render(<PoiList project={{ ...project, points: [shared, ...points.slice(1), pond] }} compact={false} selectedPoi={null} onSelectPoi={vi.fn()} onRouteAssignment={vi.fn()} onCycleVisibility={vi.fn()} />))
       expect(names()).toEqual(['Gipfel', 'Quelle', 'Rastplatz', 'Teich'])
       await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="POI-Sortierung"]')!.click())
       await choose('route')
@@ -136,13 +136,13 @@ describe('project POI list', () => {
   it('exposes independent tour checkboxes for a POI that can be shared', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const onRouteAssignment = vi.fn()
-    const onToggleVisibility = vi.fn()
+    const onCycleVisibility = vi.fn()
     const onSelectPoi = vi.fn()
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
     try {
-      await act(async () => root.render(<PoiList project={project} compact={false} selectedPoi={null} onSelectPoi={onSelectPoi} onRouteAssignment={onRouteAssignment} onToggleVisibility={onToggleVisibility} />))
+      await act(async () => root.render(<PoiList project={project} compact={false} selectedPoi={null} onSelectPoi={onSelectPoi} onRouteAssignment={onRouteAssignment} onCycleVisibility={onCycleVisibility} />))
       const details = Array.from(container.querySelectorAll<HTMLDetailsElement>('.poi-list-assignment'))
         .find((item) => item.querySelector('summary')?.getAttribute('aria-label')?.includes('Quelle'))!
       await act(async () => details.querySelector('summary')!.click())
@@ -153,8 +153,11 @@ describe('project POI list', () => {
       expect(onRouteAssignment).toHaveBeenCalledWith('spring', 'route-b', true)
       const entry = details.closest('.poi-list-entry')!
       expect(entry.querySelector('.poi-list-icon svg')).not.toBeNull()
-      await act(async () => entry.querySelector<HTMLButtonElement>('[aria-label="Quelle: POI ausblenden"]')!.click())
-      expect(onToggleVisibility).toHaveBeenCalledWith('spring')
+      const visibility = entry.querySelector<HTMLButtonElement>('button[aria-label="Quelle: POI abblenden"]')!
+      visibility.focus()
+      expect(document.activeElement).toBe(visibility)
+      await act(async () => visibility.click())
+      expect(onCycleVisibility).toHaveBeenCalledWith('spring')
       expect(onSelectPoi).not.toHaveBeenCalled()
     } finally {
       await act(async () => root.unmount())
@@ -169,7 +172,7 @@ describe('project POI list', () => {
     const root = createRoot(container)
     try {
       await act(async () => root.render(<PoiList project={{ ...project, points: [{ ...points[0], editable: false }] }}
-        compact={false} selectedPoi={null} onSelectPoi={vi.fn()} onRouteAssignment={vi.fn()} onToggleVisibility={vi.fn()} />))
+        compact={false} selectedPoi={null} onSelectPoi={vi.fn()} onRouteAssignment={vi.fn()} onCycleVisibility={vi.fn()} />))
       const main = container.querySelector('.poi-list-entry-main')!
       expect(main.textContent).toContain('Schreibgeschützt')
       expect(main.textContent).not.toContain('Waldtour')
@@ -190,7 +193,7 @@ describe('project POI list', () => {
     const root = createRoot(container)
     const render = (selectedPoi: { pointId: string; source: 'map' } | null) =>
       root.render(<PoiList project={project} compact={false} selectedPoi={selectedPoi}
-        onSelectPoi={onSelectPoi} onRouteAssignment={onRouteAssignment} onToggleVisibility={vi.fn()} />)
+        onSelectPoi={onSelectPoi} onRouteAssignment={onRouteAssignment} onCycleVisibility={vi.fn()} />)
     try {
       await act(async () => render(null))
       await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="POI-Filter"]')!.click())

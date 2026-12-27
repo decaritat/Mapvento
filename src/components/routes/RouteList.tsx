@@ -7,6 +7,7 @@ import type { PoiSelection } from '../../app/appTypes'
 import type { Units } from '../../domain/settings'
 import { DEFAULT_ROUTE_COLOR, getDisplayedRouteCoordinates, type ProjectFile, type Route } from '../../domain/routeModel'
 import { getPoiIcon, getPoiIconCategory, poiIconSvg } from '../../integrations/map/poiIcons'
+import { VisibilityButton } from '../shared/VisibilityButton'
 
 type RouteMenu = { routeId: string; top: number; left: number }
 type PoiSortBy = 'name' | 'category' | 'route'
@@ -141,17 +142,6 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
               const metrics = routeMetrics(route)
               const display = formatRouteMetrics(metrics, units)
               const active = route.id === project.activeRouteId
-              const visibility = route.visibility ?? 'visible'
-              const visibilityAction = visibility === 'visible'
-                ? 'Route grau darstellen'
-                : visibility === 'muted'
-                  ? 'Route ausblenden'
-                  : 'Route vollständig einblenden'
-              const visibilityDescription = visibility === 'visible'
-                ? 'Aktuell vollständig sichtbar'
-                : visibility === 'muted'
-                  ? 'Aktuell grau dargestellt'
-                  : 'Aktuell ausgeblendet'
               const routeType = route.gpxType ?? (route.type === 'hiking' ? 'Wandern' : 'Radfahren')
               const points = routePois.get(route.id) ?? []
               const poiSort = poiSorts[route.id] ?? defaultPoiSort
@@ -207,23 +197,7 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
                       </span>
                     </button>
                     <span className="route-card-actions">
-                      <button
-                        className="route-action-button"
-                        type="button"
-                        aria-label={`${route.name}: ${visibilityAction}`}
-                        aria-description={visibilityDescription}
-                        title={visibilityAction}
-                        onClick={() => cycleVisibility(route)}
-                      >
-                        <svg viewBox="0 0 20 20" aria-hidden="true">
-                          {visibility === 'muted' && (
-                            <path d="M2 10c2-3.3 4.7-5 8-5v10c-3.3 0-6-1.7-8-5Z" fill="currentColor" fillOpacity="0.7" stroke="none" />
-                          )}
-                          <path d="M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5Z" />
-                          <circle cx="10" cy="10" r="2.5" />
-                          {visibility === 'hidden' && <path d="M3 3l14 14" strokeWidth="2" />}
-                        </svg>
-                      </button>
+                      <VisibilityButton kind="route" name={route.name} visibility={route.visibility} onClick={() => cycleVisibility(route)} />
                       <button
                         className="route-action-button"
                         type="button"

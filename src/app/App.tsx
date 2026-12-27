@@ -55,6 +55,7 @@ import {
 import { initialProject } from '../domain/project'
 import { editRouteWaypoints, type WaypointEdit } from '../domain/routeEditing'
 import { removePoiRouteAssignments, setPoiRouteAssignment } from '../domain/poiAssignments'
+import { nextVisibility } from '../domain/visibility'
 import { withRoutingInputs } from '../domain/routeSegments'
 import { remainingActiveRoute, type HistoryDirection } from '../domain/projectHistory'
 import { useProjectHistory } from '../features/project-history/useProjectHistory'
@@ -491,7 +492,7 @@ function App() {
       activeRouteId: current.activeRouteId || route.id,
       routes: current.routes.map((item) => item.id !== route.id ? item : {
         ...item,
-        visibility: item.visibility === 'hidden' ? 'visible' : item.visibility === 'muted' ? 'hidden' : 'muted',
+        visibility: nextVisibility(item.visibility),
       }),
     }))
   }
@@ -771,7 +772,7 @@ function App() {
       ...current,
       points: pointEditor.isNew
         ? [...current.points, point]
-        : current.points.map((item) => (item.id === point.id ? point : item)),
+        : current.points.map((item) => (item.id === point.id ? { ...point, visibility: item.visibility } : item)),
     }))) return
     setPointEditor(null)
     setNotice(pointEditor.isNew ? 'POI angelegt.' : 'POI aktualisiert.')
@@ -806,10 +807,11 @@ function App() {
     if (accepted) setNotice(assigned ? 'POI der Tour zugeordnet.' : 'POI aus der Tour entfernt.')
   }
 
-  function togglePoiVisibility(pointId: string) {
+  function cyclePoiVisibility(pointId: string) {
     setProject((current) => ({
       ...current,
-      points: current.points.map((point) => point.id === pointId ? { ...point, hidden: !point.hidden } : point),
+      points: current.points.map((point) => point.id === pointId
+        ? { ...point, visibility: nextVisibility(point.visibility) } : point),
     }))
   }
 
@@ -1063,7 +1065,7 @@ function App() {
                 setSelectedPoi({ pointId: point.id, source: 'list' })
                 focusPointOnMap(point.coordinate)
               }}
-              onRouteAssignment={changePoiRouteAssignment} onToggleVisibility={togglePoiVisibility} />}
+              onRouteAssignment={changePoiRouteAssignment} onCycleVisibility={cyclePoiVisibility} />}
           {routeEditor &&
             createPortal(
               <>

@@ -116,7 +116,7 @@ describe('project validation', () => {
 
   it('migrates version 1 and round-trips valid route visibility modes', () => {
     const old = { ...project, version: 1 }
-    expect(normalizeProject(old)).toMatchObject({ version: 5, routes: [{ id: route.id }] })
+    expect(normalizeProject(old)).toMatchObject({ version: 6, routes: [{ id: route.id }] })
     expect(normalizeProject(old).routes[0].visibility).toBeUndefined()
     for (const visibility of ['visible', 'muted', 'hidden']) {
       expect(normalizeProject({ ...project, routes: [{ ...route, visibility }] }).routes[0].visibility)
@@ -126,12 +126,33 @@ describe('project validation', () => {
       .toThrow('visibility')
   })
 
-  it('migrates POIs as visible and validates persisted visibility', () => {
-    const old = normalizeProject({ ...project, version: 4, points: [{ ...point, routeIds: [route.id] }] })
-    expect(old.points[0]).toMatchObject({ routeIds: [route.id] })
-    expect(old.points[0].hidden).toBeUndefined()
-    expect(normalizeProject({ ...project, points: [{ ...point, hidden: true }] }).points[0].hidden).toBe(true)
-    expect(() => normalizeProject({ ...project, points: [{ ...point, hidden: 'yes' }] })).toThrow('hidden')
+  it.each([
+    { version: 4, hidden: undefined, expected: undefined },
+    { version: 5, hidden: undefined, expected: undefined },
+    { version: 5, hidden: false, expected: undefined },
+    { version: 5, hidden: true, expected: 'hidden' },
+  ])('migrates v$version POIs with hidden=$hidden without changing their assignments', ({ version, hidden, expected }) => {
+    const routes = [{ ...route, visibility: 'muted' }]
+    const restored = normalizeProject({ ...project, version, routes, points: [{ ...point, routeIds: [route.id], hidden }] })
+    expect(restored.version).toBe(6)
+    expect(restored.routes[0].visibility).toBe('muted')
+    expect(restored.points[0].routeIds).toEqual([route.id])
+    expect(restored.points[0].visibility).toBe(expected)
+    expect(restored.points[0]).not.toHaveProperty('hidden')
+  })
+
+  it('round-trips all POI visibility states and rejects invalid current and legacy states', () => {
+    const saved = {
+      ...project,
+      points: ['visible', 'muted', 'hidden'].map((visibility) => ({
+        ...point, id: visibility, routeIds: [route.id], visibility,
+      })),
+    }
+    expect(roundTrip(normalizeProject(roundTrip(saved)))).toEqual(saved)
+    expect(() => normalizeProject({ ...project, points: [{ ...point, visibility: 'dim' }] }))
+      .toThrow('points[0].visibility')
+    expect(() => normalizeProject({ ...project, version: 5, points: [{ ...point, hidden: 'yes' }] }))
+      .toThrow('points[0].hidden')
   })
 
   it('migrates older projects and preserves valid segment modes', () => {
@@ -141,7 +162,7 @@ describe('project validation', () => {
         version,
         routes: [{ ...route, nodes: [route.nodes[0], { ...route.nodes[1], segmentMode: 'straight' }] }],
       })
-      expect(restored.version).toBe(5)
+      expect(restored.version).toBe(6)
       expect(restored.routes[0].nodes[1].segmentMode).toBeUndefined()
     }
 
@@ -263,7 +284,7 @@ describe('project validation', () => {
     null,
     'project',
     [],
-    { ...project, version: 6 },
+    { ...project, version: 7 },
     { ...project, version: '1' },
     { ...project, version: undefined },
     { ...project, name: null },

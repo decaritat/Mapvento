@@ -114,8 +114,8 @@ Normally visible routes use their configured color whether active or inactive;
 inactive lines retain their lighter weight and opacity.
 Muted route nodes and distance markers are drawn at half opacity. Hidden routes
 cannot be edited on the map; only the temporary analysis overlay can appear
-for a hidden route. Independent project POIs
-are unaffected. Inactive routes do not intercept pointer or keyboard
+for a hidden route. The same visibility setting applies to the tour.
+Inactive routes do not intercept pointer or keyboard
 interactions. Sidebar selection and fitting the map to a route are independent.
 Image export renders its own route layers regardless of working-map visibility.
 
@@ -143,12 +143,16 @@ otherwise preserve that order, and shared POIs are positioned independently
 for each route. These view operations do not change assignments or project
 history.
 
-Each project POI can be hidden on the working map independently of its tours.
-Like route visibility, this saved view setting is outside edit history and is
-preserved when content edits are undone or redone. GPX and image exports retain
-their independent export selection. Editable POIs can be dragged to change
-their position. The marker moves locally until release; Escape restores its
-original position.
+Each POI has its own visible, muted or hidden setting in the project-wide POI
+list. The most visible assigned tour determines the maximum visibility; an
+unassigned POI follows only its own setting. Muted markers and labels appear
+at half opacity; hidden markers are not rendered. Only the individual settings
+are persisted, not the derived map visibility. Like route visibility, POI
+visibility is outside edit history and is preserved when content edits are
+undone or redone. Assignments and GPX and image export content are independent
+of working-map visibility. Editable POIs can be dragged to change their
+position. The marker moves locally until release; Escape restores its original
+position.
 
 The map measurement tool keeps its two points and preview in the Leaflet
 integration, outside the project data. It calculates distance and initial
@@ -233,13 +237,14 @@ the inverse step. Imported GPX data is never reduced this way.
 
 ## Projects and GPX files
 
-The serializable project format is version 5. It stores project metadata,
+The serializable project format is version 6. It stores project metadata,
 routes and their visibility, segment modes and completed segment results,
 points with their visibility and route (tour) assignments, the selected map layer, and
 selected overlays. Each route is one tour; no separate tour object is stored.
-Versions 1 through 4 are migrated. Points from versions 1 through 3 start
-unassigned; version 4 assignments are retained. Migrated points are visible.
-Version 1 and 2 routes retain the existing
+Versions 1 through 5 are migrated. Points from versions 1 through 3 start
+unassigned; assignments from versions 4 and 5 are retained. Version 5 points
+with `hidden: true` become individually hidden; all other older points default
+to individually visible. Version 1 and 2 routes retain the existing
 segment-mode migration; version 1 routes are visible by default. Invalid or
 duplicate POI route references are rejected. Newly imported single-track GPX
 waypoints are assigned to their imported route. Project data is

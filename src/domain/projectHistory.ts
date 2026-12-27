@@ -94,12 +94,12 @@ function apply(project: ProjectFile, change: Change): ProjectFile {
   }
   let points = project.points
   if (change.points) {
-    const visibility = new Map(project.points.map((point) => [point.id, point.hidden]))
+    const visibility = new Map(project.points.map((point) => [point.id, point.visibility]))
     points = replace(points, change.points).map((point) => {
-      if (!visibility.has(point.id) || point.hidden === visibility.get(point.id)) return point
-      const { hidden: _hidden, ...rest } = point
-      const hidden = visibility.get(point.id)
-      return hidden === undefined ? rest : { ...rest, hidden }
+      const currentVisibility = visibility.get(point.id)
+      if (point.visibility === currentVisibility || !visibility.has(point.id)) return point
+      const { visibility: _, ...rest } = point
+      return currentVisibility === undefined ? rest : { ...rest, visibility: currentVisibility }
     })
   }
   return {

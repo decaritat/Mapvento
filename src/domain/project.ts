@@ -1,6 +1,7 @@
-import { getDisplayedRouteCoordinates, type Coordinate, type MapPoint, type ProjectFile, type Route, type RouteNode } from './routeModel'
+import { getDisplayedRouteCoordinates, PROJECT_VERSION, type Coordinate, type MapPoint, type ProjectFile, type Route, type RouteNode } from './routeModel'
 import { isPoiIconId } from './poiIconIds'
 import { DEFAULT_LAYER_ID, isPersistableLayerId, isPersistableOverlayId } from './mapLayers'
+import { VISIBILITY_STATES } from './visibility'
 
 const initialRoute: Route = {
   id: 'route-1',
@@ -15,7 +16,7 @@ const initialRoute: Route = {
 }
 
 export const initialProject: ProjectFile = {
-  version: 5,
+  version: PROJECT_VERSION,
   name: 'Mein Outdoor-Projekt',
   description: '',
   routes: [initialRoute],
@@ -143,7 +144,7 @@ function route(value: unknown, path: string, currentFormat: boolean): Route {
     type: oneOf(data.type, ['hiking', 'cycling'], `${path}.type`),
     editable: boolean(data.editable, `${path}.editable`),
     visibility: optional(data.visibility, `${path}.visibility`, (item, itemPath) =>
-      oneOf(item, ['visible', 'muted', 'hidden'], itemPath),
+      oneOf(item, VISIBILITY_STATES, itemPath),
     ),
     nodes,
     gpxType: optional(data.gpxType, `${path}.gpxType`, string),
@@ -210,12 +211,15 @@ function route(value: unknown, path: string, currentFormat: boolean): Route {
   return result
 }
 
-function point(value: unknown, path: string, currentFormat: boolean, visibilityFormat: boolean): MapPoint {
+function point(value: unknown, path: string, version: number): MapPoint {
   const data = object(value, path)
-  const routeIds = currentFormat ? array(data.routeIds, `${path}.routeIds`, id) : []
+  const routeIds = version >= 4 ? array(data.routeIds, `${path}.routeIds`, id) : []
   if (new Set(routeIds).size !== routeIds.length) {
     invalid(`${path}.routeIds`, 'enthält mehrfach vergebene IDs.')
   }
+  const visibility = version >= 6
+    ? optional(data.visibility, `${path}.visibility`, (item, itemPath) => oneOf(item, VISIBILITY_STATES, itemPath))
+    : version === 5 && optional(data.hidden, `${path}.hidden`, boolean) ? 'hidden' : undefined
   const icon = optional(data.icon, `${path}.icon`, (item, itemPath) => {
     if (!isPoiIconId(item)) return invalid(itemPath, 'enthält ein unbekanntes POI-Symbol.')
     return item
@@ -238,7 +242,7 @@ function point(value: unknown, path: string, currentFormat: boolean, visibilityF
     coordinate: coordinate(data.coordinate, `${path}.coordinate`),
     source: oneOf(data.source, ['manual', 'poi'], `${path}.source`),
     routeIds,
-    ...(visibilityFormat && data.hidden !== undefined ? { hidden: boolean(data.hidden, `${path}.hidden`) } : {}),
+    ...(visibility !== undefined ? { visibility } : {}),
     editable: optional(data.editable, `${path}.editable`, boolean),
     icon,
     ...(osmReference ? { osmReference } : {}),
@@ -247,10 +251,13 @@ function point(value: unknown, path: string, currentFormat: boolean, visibilityF
 
 export function normalizeProject(value: unknown, onLayerFallback?: (message: string) => void): ProjectFile {
   const data = object(value, 'Projekt')
-  if (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4 && data.version !== 5) invalid('version', 'wird nicht unterstützt.')
-  const currentFormat = data.version >= 3
+  const { version } = data
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== PROJECT_VERSION) {
+    invalid('version', 'wird nicht unterstützt.')
+  }
+  const currentFormat = version >= 3
   const routes = array(data.routes, 'routes', (item, path) => route(item, path, currentFormat))
-  const points = array(data.points, 'points', (item, path) => point(item, path, data.version === 4 || data.version === 5, data.version === 5))
+  const points = array(data.points, 'points', (item, path) => point(item, path, version))
   uniqueIds(routes, 'routes')
   uniqueIds(points, 'points')
   const routeIds = new Set(routes.map((item) => item.id))
@@ -277,7 +284,7 @@ export function normalizeProject(value: unknown, onLayerFallback?: (message: str
   }
   const mapOverlayIds = savedOverlayIds?.filter(isPersistableOverlayId)
   const project: ProjectFile = {
-    version: 5,
+    version: PROJECT_VERSION,
     name: string(data.name, 'name'),
     description: string(data.description, 'description').slice(0, 180),
     routes,
