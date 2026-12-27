@@ -135,6 +135,20 @@ abbrechen oder ohne Rückgängig fortfahren und den bisherigen Verlauf löschen.
   diesem Modus verändern Kartenklicks weder Route noch Punkte.
 - **Route auswählen:** Den Eintrag in der Routenliste anklicken. Die Karte
   bleibt dabei an ihrer bisherigen Position.
+- **Touren sortieren:** Bewege in der ausgeklappten Seitenleiste die Maus
+  über den linken Rand eines Routeneintrags. Ab zwei Touren erscheint dort
+  ein Griff mit sechs Punkten. Auf einem Touchscreen drückst du dazu auf
+  den linken Rand und ziehst direkt los. Ziehe die Tour am Griff bis zur
+  gewünschten Position und lasse sie an der grünen Linie los.
+  Halte den Mauszeiger beim Ziehen knapp innerhalb des oberen oder unteren
+  Listenrands, um automatisch zu scrollen.
+  Mit **Esc** oder durch Loslassen außerhalb der Liste
+  brichst du ab. Der Griff erscheint auch, wenn du ihn mit **Tab** fokussierst.
+  **↑** und **↓** verschieben die Tour
+  um einen Platz, **Pos1** und **Ende** an den Anfang oder ans Ende.
+  Die aktive Route und die zugeordneten POIs bleiben erhalten. Jede
+  Verschiebung lässt sich einzeln rückgängig machen und wiederholen.
+  Beim Speichern übernimmt das Projekt die neue Reihenfolge.
 - **Route einpassen:** Das Zentrieren-Symbol oben rechts am Routeneintrag
   wählen. Die Route wird eingepasst, ohne sie zu aktivieren oder einzublenden.
 - **Sichtbarkeit ändern:** Das Auge am Routeneintrag schaltet Route und Tour

@@ -13,6 +13,7 @@ function routeProperties(route: Route) {
 type Change = {
   properties?: Pick<ProjectFile, 'name' | 'description'>
   routeProperties?: { index: number; values: ReturnType<typeof routeProperties> }
+  routeOrder?: number[]
   routes?: Replacement<Route>
   points?: Replacement<MapPoint>
   preferredRouteId: string
@@ -58,6 +59,14 @@ function difference(current: ProjectFile, target: ProjectFile) {
       if (JSON.stringify(routeProperties(from)) !== JSON.stringify(values)) {
         change.routeProperties = { index: routes.index, values }
       }
+    } else if (routes.remove > 1 && routes.remove === routes.items.length) {
+      // Replay positions against live routes, including later visibility and routing updates.
+      const positions = new Map(current.routes.map((route, index) => [route, index]))
+      if (routes.items.every((route) => positions.has(route))) {
+        change.routeOrder = target.routes.map((route) => positions.get(route)!)
+      } else {
+        change.routes = routes
+      }
     } else {
       change.routes = routes
     }
@@ -82,7 +91,9 @@ export function remainingActiveRoute(routes: Route[], active: string, preferred:
 
 function apply(project: ProjectFile, change: Change): ProjectFile {
   let routes = project.routes
-  if (change.routeProperties) {
+  if (change.routeOrder) {
+    routes = change.routeOrder.map((index) => project.routes[index])
+  } else if (change.routeProperties) {
     const { index, values } = change.routeProperties
     routes = routes.map((route, i) => i === index ? { ...route, ...values } : route)
   } else if (change.routes) {
@@ -147,7 +158,7 @@ function trim(project: ProjectFile, past: Step[], future: Step[], keepLastPast =
 
 export function recordEdit(history: ProjectHistory, project: ProjectFile, label: string): ProjectHistory | null {
   const change = difference(project, history.project)
-  if (!change.properties && !change.routeProperties && !change.routes && !change.points) return history
+  if (!change.properties && !change.routeProperties && !change.routeOrder && !change.routes && !change.points) return history
   // Reserve the larger side, including imports which are already in the live
   // project but must fit in redo after the first undo.
   const bytes = estimate(label) + Math.max(estimate(change), estimate(difference(history.project, project)))

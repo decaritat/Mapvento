@@ -37,6 +37,62 @@
   flex: 0 0 auto;
 }
 
+.route-move-target {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  bottom: 8px;
+  left: 3px;
+  width: 24px;
+  border-radius: 5px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.route-move {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  border-radius: inherit;
+  pointer-events: none;
+  color: var(--green);
+  background: var(--action-surface);
+}
+
+.route-move-target:active {
+  cursor: grabbing;
+}
+
+.route-move-target:has(.route-move) + .route-card-main {
+  padding-left: 27px;
+}
+
+.route-drop {
+  position: fixed;
+  z-index: 1250;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--green);
+  pointer-events: none;
+}
+
+.route-drop span {
+  position: absolute;
+  left: 24px;
+  max-width: calc(100% - 32px);
+  overflow: hidden;
+  padding: 7px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--panel-raised);
+  box-shadow: var(--shadow);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .workspace.sidebar-collapsed .route-list {
   gap: 6px;
   margin-right: -7px;
@@ -181,6 +237,7 @@
 }
 
 .route-card-main:focus-visible,
+.route-move-target:focus-visible,
 .route-action-button:focus-visible,
 .route-pois summary:focus-visible,
 .route-poi-sort-button:focus-visible,
