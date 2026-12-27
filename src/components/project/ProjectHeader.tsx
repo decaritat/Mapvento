@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
-export function ProjectHeader({ children, projectInput, newProject, openProject, saveProject, saveProjectAs, importProject, openCache, openAbout, openSettings, exitApp, desktop }: {
+export function ProjectHeader({ children, projectInput, newProject, openProject, saveProject, saveProjectAs, importProject, exportGpx, openCache, openAbout, openSettings, exitApp, desktop }: {
   children?: ReactNode
   projectInput: RefObject<HTMLInputElement | null>
   newProject: () => void
@@ -8,6 +8,7 @@ export function ProjectHeader({ children, projectInput, newProject, openProject,
   saveProject: () => void
   saveProjectAs: () => void
   importProject: (file: File) => void
+  exportGpx?: () => void
   openCache: () => void
   openAbout: () => void
   openSettings: () => void
@@ -25,6 +26,7 @@ export function ProjectHeader({ children, projectInput, newProject, openProject,
     { label: 'Projekt öffnen', action: openProject, available: true },
     { label: 'Projekt speichern', action: saveProject, available: true },
     { label: 'Projekt speichern unter', action: saveProjectAs, available: true },
+    ...(exportGpx ? [{ label: 'GPX Export', action: exportGpx, available: true, separator: true }] : []),
     { label: 'Einstellungen', action: openSettings, available: true, separator: true },
     { label: 'Cache verwalten', action: openCache, available: true },
     { label: 'Info', action: openAbout, available: true, separator: true },

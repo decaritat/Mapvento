@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseGpx, toGpx } from '../src/domain/gpx'
+import { createGpxExport, parseGpx, toGpx } from '../src/domain/gpx'
 import { routeMetrics } from '../src/domain/routeMetrics'
 import type { MapPoint, Route } from '../src/domain/routeModel'
 
@@ -142,10 +142,76 @@ describe('GPX import and export', () => {
     expect(imported?.routes[0].editable).toBe(false)
   })
 
-  it('prevents GPX export of read-only routes', () => {
-    expect(() => toGpx({ ...route, editable: false }, [])).toThrow(
-      'Schreibgeschützte GPX-Routen können nicht exportiert werden.',
+  it('exports legacy read-only routes using only their available track points, heights and times', () => {
+    const legacy = { ...route, editable: false, elevations: undefined, gpxType: 'bike',
+      timestamps: ['2025-05-01T10:00:00Z', null] }
+    const xml = new DOMParser().parseFromString(toGpx(legacy, [], { elevationAt: () => 999 }), 'application/xml')
+    expect(xml.querySelector('trk type')?.textContent).toBe('bike')
+    expect(xml.querySelectorAll('trkpt')).toHaveLength(2)
+    expect(xml.querySelectorAll('trkpt ele')).toHaveLength(0)
+    expect(xml.querySelectorAll('trkpt time')).toHaveLength(1)
+  })
+
+  it('preserves the original imported track alone, in a combined export, and in separate files', () => {
+    const ns = 'http://www.topografix.com/GPX/1/1'
+    const imported = parseGpx(`<g:gpx xmlns:g="${ns}" xmlns:x="urn:example">
+      <g:trk><g:name>Original</g:name><g:trkseg><g:trkpt lat="52.500000001" lon="13.4">
+      <g:time>2025-05-01T10:00:00Z</g:time><g:extensions><x:cadence>81</x:cadence><vendor-data/></g:extensions>
+      </g:trkpt></g:trkseg><g:trkseg><g:trkpt lat="52.6" lon="13.5"><g:ele>200</g:ele></g:trkpt></g:trkseg></g:trk>
+    </g:gpx>`)!.routes[0]
+    const project = { name: 'Projekt', description: '', routes: [imported, route], points: [] }
+    const ids = new Set([route.id, imported.id])
+    const combined = createGpxExport(project, ids, 'combined', false)[0].content
+    const separate = createGpxExport(project, ids, 'separate', false)[0].content
+    const parse = (xml: string) => new DOMParser().parseFromString(xml, 'application/xml')
+    const original = parse(imported.originalGpxTrack!).documentElement
+    for (const output of [combined, separate, toGpx(imported, [])]) {
+      const track = parse(output).getElementsByTagNameNS(ns, 'trk')[0]
+      expect(track.getElementsByTagNameNS(null, 'vendor-data')).toHaveLength(1)
+      track.removeAttribute('xmlns')
+      expect(track.isEqualNode(original)).toBe(true)
+    }
+  })
+
+  it('writes legacy GPX namespaces as readable GPX 1.1 without discarding legacy track fields', () => {
+    const legacyNamespace = 'http://www.topografix.com/GPX/1/0'
+    const imported = parseGpx(`<gpx xmlns="${legacyNamespace}"><trk><name>Alt</name><url>https://example.com</url>
+      <urlname>Link</urlname><trkseg><trkpt lat="52.500000001" lon="13"><speed>3</speed></trkpt></trkseg>
+      </trk></gpx>`)!.routes[0]
+    const exported = toGpx(imported, [])
+    const xml = new DOMParser().parseFromString(exported, 'application/xml')
+    expect(parseGpx(exported)?.routes[0].geometry).toEqual(imported.geometry)
+    expect(xml.querySelector('trk link text')?.textContent).toBe('Link')
+    expect(xml.getElementsByTagNameNS(legacyNamespace, 'speed')[0].textContent).toBe('3')
+    expect(xml.querySelector('trkpt ele')).toBeNull()
+  })
+
+  it('uses project tour order and exports each matching POI once, including hidden items', () => {
+    const other = { ...route, id: 'other', name: route.name, description: 'Zweite Tour', visibility: 'hidden' as const }
+    const excluded = { ...route, id: 'excluded', name: 'Nicht ausgewählt' }
+    const project = { name: 'Projekt', description: '', routes: [other, excluded, route], points: [
+      { ...points[0], routeIds: [other.id, route.id], visibility: 'hidden' as const },
+      { ...points[0], id: 'other-poi', name: 'Nur zweite Tour', routeIds: [other.id] },
+      { ...points[0], id: 'excluded-poi', name: 'Nicht ausgewählt', routeIds: [excluded.id] },
+      { ...points[0], id: 'unassigned', name: 'Unzugeordnet' },
+    ] }
+    const ids = new Set([route.id, other.id])
+    const read = (file: { content: string }, query: string) => Array.from(
+      new DOMParser().parseFromString(file.content, 'application/xml').querySelectorAll(query),
+      (node) => node.textContent,
     )
+    const [combined] = createGpxExport(project, ids, 'combined', false)
+    expect(read(combined, 'trk > desc')).toEqual([other.description, route.description])
+    expect(read(combined, 'wpt > name')).toEqual([points[0].name, 'Nur zweite Tour'])
+    const [withUnassigned] = createGpxExport(project, ids, 'combined', true)
+    expect(read(withUnassigned, 'wpt > name')).toEqual([points[0].name, 'Nur zweite Tour', 'Unzugeordnet'])
+    expect(createGpxExport(project, ids, 'separate', false)).toHaveLength(2)
+    const separate = createGpxExport(project, ids, 'separate', true)
+    expect(separate.map(({ filename }) => filename)).toEqual(['wald-fluss.gpx', 'wald-fluss-2.gpx', '_unassigned-poi.gpx'])
+    expect(separate.map((file) => read(file, 'wpt > name'))).toEqual([
+      [points[0].name, 'Nur zweite Tour'], [points[0].name], ['Unzugeordnet'],
+    ])
+    expect(read(separate[2], 'trk')).toEqual([])
   })
 
   it('uses imported timestamps and elevations in route statistics', () => {

@@ -4,6 +4,7 @@ import L from 'leaflet'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/app/App'
 import { initialProject } from '../src/domain/project'
+import { parseGpx } from '../src/domain/gpx'
 import type { ProjectFile } from '../src/domain/routeModel'
 import { tileCache } from '../src/integrations/map/tileCache'
 import { placesCache } from '../src/features/osm-places/placesCache'
@@ -2100,7 +2101,7 @@ describe('application interactions', () => {
       expect(container.textContent).toContain('Diese Route ist schreibgeschützt.')
       expect(container.querySelectorAll('.route-node')).toHaveLength(0)
       await act(async () => button(container, 'Aktionen für Testtour').click())
-      expect(document.querySelector('[role="menu"]')?.textContent).not.toContain('GPX exportieren')
+      expect(document.querySelector('[role="menu"]')?.textContent).toContain('GPX exportieren')
       const properties = document.querySelector<HTMLButtonElement>('[role="menuitem"]')!
       await act(async () => properties.click())
       expect(document.querySelector<HTMLInputElement>('[aria-label="Routenname"]')?.disabled).toBe(true)
@@ -2419,6 +2420,72 @@ describe('application interactions', () => {
       expect(JSON.parse(write.mock.calls[1][0])).toEqual(initialProject)
       expect(picker).toHaveBeenCalledTimes(2)
       expect(close).toHaveBeenCalledTimes(2)
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
+  it('exports imported tours directly and retries a split GPX export without repeating completed files', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const imported = parseGpx(`<gpx xmlns="http://www.topografix.com/GPX/1/1">
+      <wpt lat="52" lon="13"><name>Quelle</name></wpt>
+      <trk><name>Original</name><trkseg><trkpt lat="52.123456789" lon="13"/></trkseg></trk>
+    </gpx>`)!
+    const legacy = { ...imported.routes[0], id: 'legacy', name: 'Altimport', originalGpxTrack: undefined }
+    const write = vi.fn().mockResolvedValue(undefined)
+    const handle = { createWritable: async () => ({ write, close: async () => {} }) }
+    const picker = vi.fn().mockResolvedValue(handle)
+    vi.stubGlobal('showSaveFilePicker', picker)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const dialog = () => document.querySelector<HTMLElement>('.gpx-export-dialog')!
+    const routeExport = async (name: string) => {
+      await act(async () => button(container, `Aktionen für ${name}`).click())
+      const item = Array.from(document.querySelectorAll<HTMLButtonElement>('.route-menu-item'))
+        .find((entry) => entry.textContent?.trim() === 'GPX exportieren')!
+      await act(async () => item.click())
+    }
+    try {
+      await act(async () => root.render(<App />))
+      await importProjectFixture(container, {
+        ...initialProject, activeRouteId: legacy.id, routes: [...imported.routes, legacy],
+        points: [...imported.waypoints, { ...imported.waypoints[0], id: 'loose', name: 'Frei', routeIds: [] }],
+      })
+      await routeExport('Original')
+      expect(write.mock.calls[0][0]).toContain('52.123456789')
+      expect(write.mock.calls[0][0]).toContain('Quelle')
+      expect(write.mock.calls[0][0]).not.toContain('Frei')
+      await routeExport('Altimport')
+      expect(dialog().textContent).toContain('Kein 1:1-Export für „Altimport“')
+      expect(picker).toHaveBeenCalledTimes(1)
+      await act(async () => dialog().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+
+      await headerAction(container, 'GPX Export')
+      expect(Array.from(dialog().querySelectorAll<HTMLInputElement>('input[type="checkbox"]'), ({ checked }) => checked))
+        .toEqual([true, true, false])
+      const legacyOption = Array.from(dialog().querySelectorAll('label')).find((item) => item.textContent === 'Altimport')!
+      await act(async () => legacyOption.querySelector('input')!.click())
+      expect(dialog().textContent).not.toContain('Kein 1:1-Export')
+      await act(async () => dialog().querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click())
+      await act(async () => dialog().querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[2].click())
+      await act(async () => dialog().querySelector<HTMLButtonElement>('[type="submit"]')!.click())
+      expect(dialog().textContent).toContain('Datei 2 von 2: _unassigned-poi.gpx')
+      expect(picker).toHaveBeenCalledTimes(2)
+      picker.mockRejectedValueOnce(new DOMException('Aborted', 'AbortError'))
+      await act(async () => dialog().querySelector<HTMLButtonElement>('[type="submit"]')!.click())
+      expect(dialog().textContent).toContain('Dateiauswahl abgebrochen')
+      picker.mockRejectedValueOnce(new Error('write failed'))
+      await act(async () => dialog().querySelector<HTMLButtonElement>('[type="submit"]')!.click())
+      expect(dialog().querySelector('[role="alert"]')?.textContent).toContain('konnte nicht gespeichert werden')
+      await act(async () => dialog().querySelector<HTMLButtonElement>('[type="submit"]')!.click())
+      expect(dialog()).toBeNull()
+      expect(write.mock.calls).toHaveLength(3)
+      expect(write.mock.calls[2][0]).toContain('<name>Frei</name>')
+      expect(write.mock.calls[2][0]).not.toContain('<trk>')
+      expect(container.textContent).toContain('2 GPX-Dateien gespeichert')
+      expect(button(container, 'Rückgängig').disabled).toBe(true)
     } finally {
       await act(async () => root.unmount())
       container.remove()

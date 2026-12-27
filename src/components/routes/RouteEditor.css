@@ -66,6 +66,42 @@
   margin-top: 12px;
 }
 
+.gpx-export-dialog {
+  width: min(440px, calc(100vw - 24px));
+  overflow-wrap: anywhere;
+}
+
+.gpx-export-dialog h2 {
+  margin: 0 0 14px;
+  font-size: 1rem;
+}
+
+.gpx-export-dialog form {
+  display: grid;
+  gap: 12px;
+}
+
+.gpx-export-dialog legend {
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+}
+
+.gpx-export-tours {
+  max-height: min(32vh, 240px);
+  overflow: auto;
+}
+
+.gpx-export-dialog p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.gpx-export-dialog .gpx-export-warning {
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+
 .poi-editor {
   width: min(390px, calc(100vw - 16px));
   overflow: auto;
