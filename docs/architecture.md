@@ -241,17 +241,16 @@ the inverse step. Imported GPX data is never reduced this way.
 
 ## Projects and GPX files
 
-The serializable project format is version 6. It stores project metadata,
+The serializable project format is version 7. It stores project metadata,
 routes and their visibility, segment modes and completed segment results,
 points with their visibility and route (tour) assignments, the selected map layer, and
 selected overlays. Each route is one tour; no separate tour object is stored.
-Versions 1 through 5 are migrated. Points from versions 1 through 3 start
-unassigned; assignments from versions 4 and 5 are retained. Version 5 points
+Versions 1 through 6 are migrated. Points from versions 1 through 3 start
+unassigned; assignments from version 4 onward are retained. Version 5 points
 with `hidden: true` become individually hidden; all other older points default
 to individually visible. Version 1 and 2 routes retain the existing
 segment-mode migration; version 1 routes are visible by default. Invalid or
-duplicate POI route references are rejected. Newly imported single-track GPX
-waypoints are assigned to their imported route. Project data is
+duplicate POI route references are rejected. Project data is
 validated and normalized at import boundaries; unsupported versions and
 invalid structures are rejected. The app starts with a new project rather
 than restoring a browser copy. The file adapter confirms a successful
@@ -265,7 +264,19 @@ built-in defaults. Manual creation copies the saved type, color and distance
 marker options into the route as part of the existing single project edit.
 Opening projects and importing GPX do not use these defaults.
 
-GPX imports create read-only routes and points. GPX export is available for
+GPX imports create a read-only route per track in file order and store each
+valid top-level waypoint once as a read-only POI assigned to all routes from
+that file. Standard GPX does not associate waypoints with individual tracks.
+Invalid waypoints are reported and skipped; malformed files and tracks
+without usable geometry reject the whole import. Each successful file import
+is one history step.
+
+Version 7 stores each newly imported track as standalone XML with its own
+segments, point values (including missing elevations and times), metadata
+and extensions, independently of the geometry and elevations used for
+display. Project loading checks that this XML is a track and matches the
+read-only route geometry. Earlier imports cannot recover original track data.
+GPX export is currently available for
 editable routes and exports their displayed geometry, not their segment modes.
 File operations are adapted for Tauri's native dialogs,
 browser file-system pickers, or a browser download fallback when a picker is

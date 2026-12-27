@@ -15,7 +15,7 @@ import { defaultPoiIcon } from './poiIconIds'
 import { escapeXml } from './xml'
 
 export type ParsedGpx = {
-  route: Route
+  routes: Route[]
   waypoints: MapPoint[]
   skippedWaypoints: number
 }
@@ -113,66 +113,116 @@ function parseCoordinate(element: Element): Coordinate | null {
   return [longitude, latitude]
 }
 
-export function parseGpx(xml: string): ParsedGpx | null {
+const gpxNamespaces = [null, 'http://www.topografix.com/GPX/1/0', 'http://www.topografix.com/GPX/1/1']
+const xmlnsNamespace = 'http://www.w3.org/2000/xmlns/'
+
+function parseXmlRoot(xml: string, name: string): Element | null {
   const document = new DOMParser().parseFromString(xml, 'application/xml')
-  if (document.querySelector('parsererror')) return null
-  const points = Array.from(document.querySelectorAll('trkpt'))
+  const root = document.documentElement
+  return !document.doctype && root?.localName === name && gpxNamespaces.includes(root.namespaceURI)
+    ? root
+    : null
+}
+
+function children(element: Element, name: string) {
+  return Array.from(element.children).filter((child) =>
+    child.localName === name && child.namespaceURI === element.namespaceURI,
+  )
+}
+
+function text(element: Element, name: string) {
+  return children(element, name)[0]?.textContent?.trim()
+}
+
+function readTrack(track: Element) {
+  const points = children(track, 'trkseg').flatMap((segment) => children(segment, 'trkpt'))
   if (!points.length) return null
   const coordinates = points.map(parseCoordinate)
   if (!coordinates.every((coordinate): coordinate is Coordinate => coordinate !== null)) return null
-  const nodes: RouteNode[] = coordinates.map((coordinate) => ({
-    id: uid('node'),
-    coordinate,
-  }))
-  const waypointElements = Array.from(document.querySelectorAll('wpt'))
+  return { points, coordinates }
+}
+
+export function matchesOriginalGpxTrack(xml: string, geometry: Coordinate[]) {
+  const root = parseXmlRoot(xml, 'trk')
+  const coordinates = root && readTrack(root)?.coordinates
+  return coordinates?.length === geometry.length &&
+    coordinates.every(([lon, lat], index) => lon === geometry[index][0] && lat === geometry[index][1])
+}
+
+function serializeTrack(root: Element, track: Element) {
+  const standaloneTrack = track.ownerDocument.importNode(track, true)
+  for (const attribute of root.attributes) {
+    if (attribute.namespaceURI === xmlnsNamespace &&
+        !standaloneTrack.hasAttributeNS(xmlnsNamespace, attribute.localName)) {
+      standaloneTrack.setAttributeNS(xmlnsNamespace, attribute.name, attribute.value)
+    }
+  }
+  return new XMLSerializer().serializeToString(standaloneTrack)
+}
+
+export function parseGpx(xml: string): ParsedGpx | null {
+  const root = parseXmlRoot(xml, 'gpx')
+  if (!root) return null
+  const tracks = children(root, 'trk')
+  if (!tracks.length) return null
+  const metadata = children(root, 'metadata')[0] ?? root
+  const routes: Route[] = []
+  for (const track of tracks) {
+    const data = readTrack(track)
+    if (!data) return null
+    const { points, coordinates } = data
+    const nodes: RouteNode[] = coordinates.map((coordinate) => ({ id: uid('node'), coordinate }))
+    const elevations = points.map((point) => {
+      const value = text(point, 'ele')
+      return value ? Number(value) : Number.NaN
+    })
+    const timestamps = points.map((point) => {
+      const value = text(point, 'time')
+      return value && Number.isFinite(Date.parse(value)) ? value : null
+    })
+    const name = text(track, 'name') || (tracks.length === 1
+      ? text(metadata, 'name') || 'Importierte GPX-Route'
+      : `Importierte GPX-Route ${routes.length + 1}`)
+    const description = text(track, 'desc') || text(metadata, 'desc') || 'Aus einer GPX-Datei importiert.'
+    const gpxType = text(track, 'type')
+    routes.push({
+      id: uid('route'),
+      name,
+      description: description.slice(0, 180),
+      type: /cycl|bik|bicycl/i.test(gpxType ?? '') ? 'cycling' : 'hiking',
+      ...(gpxType ? { gpxType } : {}),
+      color: DEFAULT_ROUTE_COLOR,
+      editable: false,
+      nodes,
+      geometry: coordinates,
+      ...(elevations.some(Number.isFinite)
+        ? { elevations: completeElevations(elevations) }
+        : {}),
+      ...(timestamps.some(Boolean) ? { timestamps } : {}),
+      originalGpxTrack: serializeTrack(root, track),
+      routingState: 'ready',
+    })
+  }
+
+  const routeIds = routes.map((route) => route.id)
+  const waypointElements = children(root, 'wpt')
   const parsedWaypoints = waypointElements.map((waypoint, index) => {
     const coordinate = parseCoordinate(waypoint)
     if (!coordinate) return null
     return {
       id: uid('point'),
-      name: waypoint.querySelector('name')?.textContent?.trim() || `GPX-Wegpunkt ${index + 1}`,
-      description: (waypoint.querySelector('desc')?.textContent?.trim() || '').slice(0, 180),
+      name: text(waypoint, 'name') || `GPX-Wegpunkt ${index + 1}`,
+      description: (text(waypoint, 'desc') || '').slice(0, 180),
       coordinate,
       source: 'poi' as const,
-      routeIds: [],
+      routeIds: [...routeIds],
       editable: false,
       icon: defaultPoiIcon,
     }
   })
   const waypoints = parsedWaypoints.filter((waypoint) => waypoint !== null)
-  const elevations = points.map((point) => {
-    const value = point.querySelector('ele')?.textContent?.trim()
-    return value ? Number(value) : Number.NaN
-  })
-  const timestamps = points.map((point) => {
-    const value = point.querySelector('time')?.textContent?.trim()
-    return value && Number.isFinite(Date.parse(value)) ? value : null
-  })
-  const name =
-    document.querySelector('metadata name, trk name')?.textContent?.trim() ||
-    'Importierte GPX-Route'
-  const description =
-    document.querySelector('metadata desc')?.textContent?.trim() ||
-    'Aus einer GPX-Datei importiert.'
-  const gpxType = document.querySelector('trk type')?.textContent?.trim()
-  const type = /cycl|bik|bicycl/i.test(gpxType ?? '') ? 'cycling' : 'hiking'
   return {
-    route: {
-      id: uid('route'),
-      name,
-      description,
-      type,
-      ...(gpxType ? { gpxType } : {}),
-      color: DEFAULT_ROUTE_COLOR,
-      editable: false,
-      nodes,
-      geometry: nodes.map((node) => node.coordinate),
-      ...(elevations.some(Number.isFinite)
-        ? { elevations: completeElevations(elevations) }
-        : {}),
-      ...(timestamps.some(Boolean) ? { timestamps } : {}),
-      routingState: 'ready',
-    },
+    routes,
     waypoints,
     skippedWaypoints: waypointElements.length - waypoints.length,
   }

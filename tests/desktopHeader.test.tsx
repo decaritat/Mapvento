@@ -103,7 +103,7 @@ describe('desktop header', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const xml = '<gpx><trk><name>Testtour</name><trkseg><trkpt lat="52" lon="13"/><trkpt lat="53" lon="14"/></trkseg></trk></gpx>'
     const results = [
-      { path: '/bad/bad.gpx', directory: '/bad', content: 'invalid' },
+      { path: '/bad/bad.gpx', directory: '/bad', content: xml.replace('</gpx>', '<trk><trkseg><trkpt lat="91" lon="13"/></trkseg></trk></gpx>') },
       { path: '/tracks/tour.gpx', directory: '/tracks', content: xml },
       null,
     ]
@@ -120,8 +120,12 @@ describe('desktop header', () => {
     try {
       await act(async () => root.render(<App />))
       await importRoute()
+      expect(container.textContent).toContain('Die GPX-Datei konnte nicht gelesen werden.')
+      expect(container.querySelectorAll('.route-entry')).toHaveLength(1)
       await importRoute()
+      expect(container.querySelectorAll('.route-entry')).toHaveLength(2)
       await importRoute()
+      expect(container.querySelectorAll('.route-entry')).toHaveLength(2)
       const imports = desktop.invoke.mock.calls.filter(([command]) => command === 'open_gpx_file')
       expect(imports.map(([, args]) => args.directory)).toEqual([null, null, '/tracks'])
       expect(container.textContent).toContain('Testtour')

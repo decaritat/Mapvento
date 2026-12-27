@@ -53,7 +53,7 @@ describe('GPX import and export', () => {
     const imported = parseGpx(toGpx(route, []))
 
     expect(imported).not.toBeNull()
-    expect(imported?.route).toMatchObject({
+    expect(imported?.routes).toMatchObject([{
       name: route.name,
       description: route.description,
       type: 'cycling',
@@ -62,7 +62,7 @@ describe('GPX import and export', () => {
       geometry: route.geometry,
       elevations: route.elevations,
       routingState: 'ready',
-    })
+    }])
   })
 
   it('imports GPX waypoints as POIs with their names, descriptions, and coordinates', () => {
@@ -75,9 +75,44 @@ describe('GPX import and export', () => {
         coordinate: points[0].coordinate,
         source: 'poi',
         editable: false,
+        routeIds: [imported?.routes[0].id],
       },
     ])
     expect(imported?.waypoints[0].icon).toBeDefined()
+  })
+
+  it('imports tracks in file order with shared waypoints and retains original segment and point data', () => {
+    const imported = parseGpx(`<g:gpx xmlns:g="http://www.topografix.com/GPX/1/1" xmlns:x="urn:example">
+      <g:metadata><g:name>Dateiname</g:name><g:desc>Dateibeschreibung</g:desc></g:metadata>
+      <g:wpt lat="52.5" lon="13.4"><g:name>Quelle</g:name><g:desc>Wasser</g:desc></g:wpt>
+      <g:wpt lat="91" lon="13.4"/>
+      <g:trk><g:name>Etappe A</g:name><g:desc>Beschreibung A</g:desc><g:type>bike</g:type>
+        <g:trkseg><g:trkpt lat="52.500000001" lon="13.4"><g:ele>100</g:ele><g:time>2025-05-01T10:00:00Z</g:time>
+          <g:extensions><x:cadence>81</x:cadence></g:extensions></g:trkpt></g:trkseg>
+        <g:trkseg><g:trkpt lat="52.6" lon="13.5"/></g:trkseg>
+      </g:trk>
+      <g:trk><g:trkseg><g:trkpt lat="49" lon="8"/></g:trkseg></g:trk>
+    </g:gpx>`)!
+
+    expect(imported.routes).toMatchObject([
+      { name: 'Etappe A', description: 'Beschreibung A', type: 'cycling', gpxType: 'bike',
+        geometry: [[13.4, 52.500000001], [13.5, 52.6]], elevations: [100, 100],
+        timestamps: ['2025-05-01T10:00:00Z', null], editable: false },
+      { name: 'Importierte GPX-Route 2', description: 'Dateibeschreibung', type: 'hiking',
+        geometry: [[8, 49]], editable: false },
+    ])
+    expect(imported.waypoints).toMatchObject([
+      { name: 'Quelle', description: 'Wasser', routeIds: imported.routes.map(({ id }) => id), editable: false },
+    ])
+    expect(imported.skippedWaypoints).toBe(1)
+
+    const original = new DOMParser().parseFromString(imported.routes[0].originalGpxTrack!, 'application/xml')
+    const namespace = 'http://www.topografix.com/GPX/1/1'
+    const segments = Array.from(original.getElementsByTagNameNS(namespace, 'trkseg'))
+    expect(segments.map((segment) => segment.getElementsByTagNameNS(namespace, 'trkpt').length)).toEqual([1, 1])
+    expect(segments[0].firstElementChild?.getAttribute('lat')).toBe('52.500000001')
+    expect(segments[1].getElementsByTagNameNS(namespace, 'ele')).toHaveLength(0)
+    expect(original.getElementsByTagNameNS('urn:example', 'cadence')[0].textContent).toBe('81')
   })
 
   it('uses metadata defaults and available elevation data while remaining read-only', () => {
@@ -85,16 +120,14 @@ describe('GPX import and export', () => {
       '<gpx><trk><trkseg><trkpt lat="52.5" lon="13.4"><ele>10</ele></trkpt><trkpt lat="52.6" lon="13.5"/></trkseg></trk></gpx>',
     )
 
-    expect(imported?.route).toMatchObject({
+    expect(imported?.routes[0]).toMatchObject({
       name: 'Importierte GPX-Route',
       description: 'Aus einer GPX-Datei importiert.',
       editable: false,
     })
-    expect(imported?.route.gpxType).toBeUndefined()
-    expect(imported?.route.elevations).toHaveLength(2)
-    expect(imported?.route.elevations?.[0]).toBe(10)
-    expect(imported?.route.elevations?.[1]).toBe(10)
-    expect(imported?.route.nodes[0].coordinate).toEqual([13.4, 52.5])
+    expect(imported?.routes[0].gpxType).toBeUndefined()
+    expect(imported?.routes[0].elevations).toEqual([10, 10])
+    expect(imported?.routes[0].nodes[0].coordinate).toEqual([13.4, 52.5])
   })
 
   it('imports timestamps for duration metrics and preserves them in GPX data', () => {
@@ -105,8 +138,8 @@ describe('GPX import and export', () => {
 
     const imported = parseGpx(toGpx(routeWithTimes, []))
 
-    expect(imported?.route.timestamps).toEqual(routeWithTimes.timestamps)
-    expect(imported?.route.editable).toBe(false)
+    expect(imported?.routes[0].timestamps).toEqual(routeWithTimes.timestamps)
+    expect(imported?.routes[0].editable).toBe(false)
   })
 
   it('prevents GPX export of read-only routes', () => {
@@ -121,9 +154,9 @@ describe('GPX import and export', () => {
     )
 
     expect(imported).not.toBeNull()
-    expect(routeMetrics(imported!.route).durationMinutes).toBe(60)
-    expect(routeMetrics(imported!.route).high).toBe(140)
-    expect(routeMetrics(imported!.route).ascent).toBe(40)
+    expect(routeMetrics(imported!.routes[0]).durationMinutes).toBe(60)
+    expect(routeMetrics(imported!.routes[0]).high).toBe(140)
+    expect(routeMetrics(imported!.routes[0]).ascent).toBe(40)
   })
 
   it('prefers imported and interpolated GPX heights over a replacement fallback', () => {
@@ -133,9 +166,9 @@ describe('GPX import and export', () => {
     expect(imported).not.toBeNull()
     const fallback = { elevationAt: () => 999 }
 
-    expect(imported!.route.elevations).toEqual([100, 120, 140])
-    expect(routeMetrics(imported!.route, fallback).elevations).toEqual([100, 120, 140])
-    expect(routeMetrics(imported!.route, fallback).ascent).toBe(40)
+    expect(imported!.routes[0].elevations).toEqual([100, 120, 140])
+    expect(routeMetrics(imported!.routes[0], fallback).elevations).toEqual([100, 120, 140])
+    expect(routeMetrics(imported!.routes[0], fallback).ascent).toBe(40)
   })
 
   it('uses the same replacement fallback for GPX exports', () => {
@@ -165,5 +198,7 @@ describe('GPX import and export', () => {
       parseGpx('<gpx><trk><trkseg><trkpt lat="91" lon="13"/></trkseg></trk></gpx>'),
     ).toBeNull()
     expect(parseGpx('<gpx><trk><trkseg><trkpt lat="52.5"/></trkseg></trk></gpx>')).toBeNull()
+    expect(parseGpx('<data><trk><trkseg><trkpt lat="52.5" lon="13.4"/></trkseg></trk></data>')).toBeNull()
+    expect(parseGpx('<gpx><trk><trkseg><trkpt lat="52.5" lon="13.4"/></trkseg></trk><trk/></gpx>')).toBeNull()
   })
 })
