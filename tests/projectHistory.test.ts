@@ -102,10 +102,12 @@ describe('project history', () => {
     const edited = recordEdit(startHistory(project), {
       ...project, points: [{ ...point, name: 'Brunnen' }],
     }, 'rename')!
-    const hidden = { ...edited, project: { ...edited.project, points: [{ ...edited.project.points[0], hidden: true }] } }
-    const undone = replay(hidden, 'undo')
-    expect(undone.project.points[0]).toMatchObject({ name: 'Quelle', hidden: true })
-    expect(replay(undone, 'redo').project.points[0]).toMatchObject({ name: 'Brunnen', hidden: true })
+    const mutedPoint: MapPoint = { ...edited.project.points[0], visibility: 'muted' }
+    const undone = replay({ ...edited, project: { ...edited.project, points: [mutedPoint] } }, 'undo')
+    expect(undone.project.points[0]).toMatchObject({ name: 'Quelle', visibility: 'muted' })
+    const hiddenPoint: MapPoint = { ...undone.project.points[0], visibility: 'hidden' }
+    const redone = replay({ ...undone, project: { ...undone.project, points: [hiddenPoint] } }, 'redo')
+    expect(redone.project.points[0]).toMatchObject({ name: 'Brunnen', visibility: 'hidden' })
   })
 
   it('retains the last 100 steps and enforces the byte limit on both sides of an edit', () => {

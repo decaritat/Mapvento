@@ -1,10 +1,11 @@
 import type { PoiIconId } from './poiIconIds'
+import type { Visibility } from './visibility'
 
 export const DEFAULT_ROUTE_COLOR = '#7ee787'
+export const PROJECT_VERSION = 6
 
 export type RouteType = 'hiking' | 'cycling'
 export type DistanceMarkerMode = 'auto' | 'manual'
-export type RouteVisibility = 'visible' | 'muted' | 'hidden'
 export type Coordinate = [number, number]
 export type RouteSegmentMode = 'routed' | 'straight'
 
@@ -31,7 +32,7 @@ export type Route = {
   color?: string
   customColor?: string
   editable: boolean
-  visibility?: RouteVisibility
+  visibility?: Visibility
   nodes: RouteNode[]
   geometry?: Coordinate[]
   elevations?: number[]
@@ -62,7 +63,7 @@ export type MapPoint = {
   coordinate: Coordinate
   source: 'manual' | 'poi'
   routeIds: string[]
-  hidden?: boolean
+  visibility?: Visibility
   editable?: boolean
   icon?: PoiIconId
   osmReference?: {
@@ -72,7 +73,7 @@ export type MapPoint = {
 }
 
 export type ProjectFile = {
-  version: 5
+  version: typeof PROJECT_VERSION
   name: string
   description: string
   routes: Route[]

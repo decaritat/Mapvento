@@ -5,6 +5,7 @@ import type { NodeSelection, ToolMode } from '../../app/appTypes'
 import type { BindMarkerMenu } from './useMapContextMenu'
 import { projectCoordinate } from './mapCoordinates'
 import { getDisplayedRouteCoordinates, type Coordinate, type MapPoint, type ProjectFile } from '../../domain/routeModel'
+import { getEffectivePoiVisibility, getRouteVisibilities } from '../../domain/visibility'
 import { createPoiMarkerIcon, watchPoiMarkerLayout, type PoiMarkerEntry } from './poiMarkerLayout'
 import type { PoiPlacement } from './poiCollisionLayout'
 import type { EditProject } from '../../features/project-history/useProjectHistory'
@@ -201,9 +202,12 @@ export function useMapPointLayers({
         bindDrag(marker, (coordinate) => move(route.id, node.id, coordinate))
       })
     })
+    const routeVisibilities = getRouteVisibilities(routes)
     project.points.forEach((point) => {
-      if (point.hidden) return
+      const visibility = getEffectivePoiVisibility(point, routeVisibilities)
+      if (visibility === 'hidden') return
       const marker = L.marker([point.coordinate[1], point.coordinate[0]], {
+        opacity: visibility === 'muted' ? 0.5 : 1,
         draggable: point.editable !== false && !routePropertiesOpen && toolMode !== 'measure' && toolMode !== 'pan',
         title: point.name,
         interactive: toolMode !== 'measure',

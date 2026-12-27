@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PoiSelection } from '../../app/appTypes'
 import type { MapPoint, ProjectFile } from '../../domain/routeModel'
+import { getEffectivePoiVisibility, getRouteVisibilities } from '../../domain/visibility'
 import { getPoiIcon, getPoiIconCategory, poiIconSvg, POI_ICON_CATEGORIES } from '../../integrations/map/poiIcons'
+import { VisibilityButton } from '../shared/VisibilityButton'
 import './PoiList.css'
 
 type Panel = 'search' | 'filter' | 'sort'
@@ -14,14 +16,14 @@ export function PoiList({
   selectedPoi,
   onSelectPoi,
   onRouteAssignment,
-  onToggleVisibility,
+  onCycleVisibility,
 }: {
   project: ProjectFile
   compact: boolean
   selectedPoi: PoiSelection | null
   onSelectPoi: (point: MapPoint) => void
   onRouteAssignment: (pointId: string, routeId: string, assigned: boolean) => void
-  onToggleVisibility: (pointId: string) => void
+  onCycleVisibility: (pointId: string) => void
 }) {
   const [query, setQuery] = useState('')
   const [routeFilter, setRouteFilter] = useState('all')
@@ -51,6 +53,7 @@ export function PoiList({
     }
   }
   const routesById = useMemo(() => new Map(project.routes.map((route) => [route.id, route.name])), [project.routes])
+  const routeVisibilities = useMemo(() => getRouteVisibilities(project.routes), [project.routes])
   const filteredPoints = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase()
     const points = project.points.filter((point) => {
@@ -191,16 +194,9 @@ export function PoiList({
                   </span>
                 </button>
                 <div className="poi-list-actions">
-                  <button type="button" className="route-action-button poi-visibility"
-                    aria-label={`${point.name || 'Unbenannter POI'}: POI ${point.hidden ? 'einblenden' : 'ausblenden'}`}
-                    title={`POI ${point.hidden ? 'einblenden' : 'ausblenden'}`}
-                    onClick={() => onToggleVisibility(point.id)}>
-                    <svg viewBox="0 0 20 20" aria-hidden="true">
-                      <path d="M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5Z" />
-                      <circle cx="10" cy="10" r="2.5" />
-                      {point.hidden && <path d="M3 3l14 14" strokeWidth="2" />}
-                    </svg>
-                  </button>
+                  <VisibilityButton kind="poi" name={point.name || 'Unbenannter POI'} visibility={point.visibility}
+                    effectiveVisibility={getEffectivePoiVisibility(point, routeVisibilities)}
+                    onClick={() => onCycleVisibility(point.id)} />
                   <details className="poi-list-assignment">
                     <summary aria-label={`Touren für ${point.name || 'unbenannter POI'} zuordnen`}>Touren</summary>
                     <fieldset>

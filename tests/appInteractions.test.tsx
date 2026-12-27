@@ -4,6 +4,7 @@ import L from 'leaflet'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/app/App'
 import { initialProject } from '../src/domain/project'
+import type { ProjectFile } from '../src/domain/routeModel'
 import { tileCache } from '../src/integrations/map/tileCache'
 import { placesCache } from '../src/features/osm-places/placesCache'
 import { importProjectFixture } from './projectTestHelpers'
@@ -320,12 +321,14 @@ describe('application interactions', () => {
       await act(async () => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts="Control+Z"]')!.click())
       expect(Array.from(container.querySelectorAll<HTMLInputElement>('.poi-list-assignment input')).map((item) => item.checked))
         .toEqual([false, true])
-      await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Wasser: POI ausblenden"]')!.click())
+      await act(async () => button(container, 'Wasser: POI abblenden').click())
+      expect(container.querySelector<HTMLElement>('.point-marker-wrapper')?.style.opacity).toBe('0.5')
+      await act(async () => button(container, 'Wasser: POI ausblenden').click())
       expect(container.querySelector('.point-marker-wrapper')).toBeNull()
       expect(container.querySelector<HTMLButtonElement>('[aria-keyshortcuts^="Control+Y"]')!.disabled).toBe(false)
       await act(async () => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts^="Control+Y"]')!.click())
       expect(container.querySelector('.point-marker-wrapper')).toBeNull()
-      await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Wasser: POI einblenden"]')!.click())
+      await act(async () => button(container, 'Wasser: POI einblenden').click())
       expect(container.querySelector('.point-marker-wrapper')).not.toBeNull()
     } finally {
       await act(async () => root.unmount())
@@ -538,6 +541,68 @@ describe('application interactions', () => {
       expect(visibilityButton().getAttribute('aria-description')).toBe('Aktuell ausgeblendet')
       await act(async () => visibilityButton().click())
       expect(line()?.options.color).toBe('#c21472')
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
+  it('combines the brightest assigned tour with individual POI visibility on the map', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const routeA = { ...initialProject.routes[0], name: 'Tour A' }
+    const routeB = { ...routeA, id: 'route-b', name: 'Tour B' }
+    const project: ProjectFile = {
+      ...initialProject,
+      routes: [routeA, routeB],
+      points: [
+        { id: 'shared', name: 'Quelle', description: '', source: 'manual', coordinate: [8, 49], routeIds: [routeA.id, routeB.id] },
+        { id: 'solo', name: 'Hütte', description: '', source: 'manual', coordinate: [9, 50], routeIds: [routeA.id] },
+        { id: 'loose', name: 'Gipfel', description: '', source: 'manual', coordinate: [10, 51], routeIds: [] },
+      ],
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const click = (label: string) => act(async () => button(container, label).click())
+    const opacity = (name: string) => {
+      const marker = container.querySelector<HTMLElement>(`.point-marker-wrapper[aria-label="POI ${name}"]`)
+      return marker ? marker.style.opacity || '1' : null
+    }
+    try {
+      await act(async () => root.render(<App />))
+      await importProjectFixture(container, project)
+      await click('Tour A: Route grau darstellen')
+      expect(opacity('Quelle')).toBe('1')
+      expect(opacity('Hütte')).toBe('0.5')
+      await click('Tour A: Route ausblenden')
+      expect(opacity('Quelle')).toBe('1')
+      expect(opacity('Hütte')).toBeNull()
+      await click('Tour B: Route grau darstellen')
+      expect(opacity('Quelle')).toBe('0.5')
+      await click('Tour B: Route ausblenden')
+      expect(opacity('Quelle')).toBeNull()
+      expect(opacity('Gipfel')).toBe('1')
+
+      await click('POIs 3')
+      expect(button(container, 'Quelle: POI abblenden').getAttribute('aria-description'))
+        .toBe('Individuell sichtbar. Auf der Karte ausgeblendet (durch Tourzuordnung).')
+      await click('Quelle: POI abblenden')
+      await click('Gipfel: POI abblenden')
+      expect(opacity('Quelle')).toBeNull()
+      expect(opacity('Gipfel')).toBe('0.5')
+
+      await click('Routen 2')
+      await click('Tour A: Route vollständig einblenden')
+      expect(opacity('Quelle')).toBe('0.5')
+      expect(opacity('Hütte')).toBe('1')
+      await click('POIs 3')
+      await click('Quelle: POI ausblenden')
+      expect(opacity('Quelle')).toBeNull()
+      expect(Array.from(button(container, 'Quelle: POI einblenden').closest('article')!
+        .querySelectorAll<HTMLInputElement>('input[type="checkbox"]'), ({ checked }) => checked)).toEqual([true, true])
+      await click('Quelle: POI einblenden')
+      expect(opacity('Quelle')).toBe('1')
+      expect(container.querySelectorAll('.point-marker-wrapper[aria-label="POI Quelle"]')).toHaveLength(1)
     } finally {
       await act(async () => root.unmount())
       container.remove()

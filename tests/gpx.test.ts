@@ -43,6 +43,12 @@ describe('GPX import and export', () => {
     expect(document.querySelector('wpt desc')?.textContent).toBe(points[0].description)
   })
 
+  it('does not change the GPX track or waypoints when their map visibility changes', () => {
+    const assigned = { ...points[0], routeIds: [route.id] }
+    expect(toGpx({ ...route, visibility: 'hidden' }, [{ ...assigned, visibility: 'hidden' }]))
+      .toBe(toGpx(route, [assigned]))
+  })
+
   it('imports route metadata, coordinates, and elevations as read-only', () => {
     const imported = parseGpx(toGpx(route, []))
 

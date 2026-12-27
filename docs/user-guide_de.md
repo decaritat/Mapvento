@@ -61,7 +61,7 @@ einem Schritt zurücknehmen und ohne erneute Dateiauswahl wiederholen.
 Die Reihenfolge gilt auch beim Wechsel der Route. Wenn du einen Punkt auf
 Route A verschiebst und dann Route B auswählst, macht **Strg+Z** die
 Verschiebung auf A rückgängig. B bleibt ausgewählt. Kartenlayer, Overlays
-und Routensichtbarkeit bleiben unverändert. Eine markierte Teilstrecke
+und die Sichtbarkeit von Routen und POIs bleiben unverändert. Eine markierte Teilstrecke
 entfällt, wenn sich der Streckenverlauf ändert oder du die Route wechselst.
 
 Während du ziehst oder Eigenschaften bearbeitest, ist der Projektverlauf
@@ -137,13 +137,13 @@ abbrechen oder ohne Rückgängig fortfahren und den bisherigen Verlauf löschen.
   bleibt dabei an ihrer bisherigen Position.
 - **Route einpassen:** Das Zentrieren-Symbol oben rechts am Routeneintrag
   wählen. Die Route wird eingepasst, ohne sie zu aktivieren oder einzublenden.
-- **Sichtbarkeit ändern:** Das Augen-Symbol am Routeneintrag schaltet zwischen
-  sichtbar, grau und unsichtbar um. Auch inaktive sichtbare Routen zeigen ihre
-  eigene Farbe. Bei Grau erscheinen Routenpunkte und
-  Abstandsmarker halbtransparent. Eine ausgeblendete aktive Route kann auf der
-  Karte erst nach dem Einblenden wieder bearbeitet werden. Eigene Projekt-POIs
-  bleiben unverändert. Die Einstellung wird im Projekt gespeichert und wirkt
-  sich nicht auf den Bildexport aus.
+- **Sichtbarkeit ändern:** Das Auge am Routeneintrag schaltet Route und Tour
+  gemeinsam zwischen sichtbar, abgeblendet und ausgeblendet um. Abgeblendete
+  Routen erscheinen grau; Routenpunkte und Abstandsmarker werden
+  halbtransparent. Eine ausgeblendete Route kannst du auf der Karte erst nach
+  dem Einblenden wieder bearbeiten. Die Tour-Sichtbarkeit wirkt auch auf
+  zugeordnete POIs. Die Einstellung wird im Projekt gespeichert und ändert
+  weder den GPX- noch den Bildexport.
 
 Beim Ändern von Routenpunkten werden die betroffenen Segmente aktualisiert.
 Für die Wegberechnung wird eine Internetverbindung benötigt. Schlägt sie für
@@ -273,9 +273,17 @@ Bedienung direkt über der Liste. Suche nach Namen und filtere nach Tour oder
 Symbolkategorie; eine Zahl am Filter zeigt aktive Filter an. Sortiere nach
 Name, Tour oder Symbolkategorie auf- oder absteigend. Bei mehreren Touren
 zählt für die Sortierung die alphabetisch erste; unzugeordnete POIs stehen
-dabei zuletzt. Das Auge neben einem POI blendet ihn auf der Karte aus oder
-wieder ein; die Einstellung wird im Projekt gespeichert. Die POI-Liste und
-GPX- und Bildexporte bleiben davon unabhängig.
+dabei zuletzt.
+
+**POI-Sichtbarkeit:** Das Auge neben jedem POI schaltet zwischen sichtbar,
+abgeblendet (halbtransparent) und ausgeblendet um. Bei geteilten POIs zählt
+die sichtbarste zugeordnete Tour: Ist mindestens eine Tour sichtbar, erscheint
+auch der POI normal, sofern sein eigener Schalter auf sichtbar steht. Der
+eigene Schalter kann den POI weiter abblenden oder ausblenden, aber nicht
+sichtbarer machen als seine Touren. Für POIs ohne Tour zählt nur der eigene
+Schalter. Beide Augenschalter sind mit **Tab** erreichbar und lassen sich
+mit **Enter** oder der **Leertaste** bedienen. Die Einstellungen werden im
+Projekt gespeichert; sie ändern weder Tour-Zuordnungen noch GPX- oder Bildexporte.
 
 In der Ansicht **Routen** kannst du in jeder Routenkarte den Bereich **POIs**
 aufklappen. Dort erscheinen die dieser Tour zugeordneten POIs; geteilte POIs
@@ -297,7 +305,7 @@ erhalten; POIs aus Projekten vor Version 4 starten zunächst unzugeordnet.
 
 **POI auswählen:** Klicke in der POI-Liste auf den Eintrag oder wähle ihn
 mit der Tastatur. Die Karte zentriert den POI ohne Änderung der Zoomstufe und
-markiert ihn orange. Ein Klick auf einen POI in der Karte öffnet den Editor,
+markiert ihn orange, sofern er eingeblendet ist. Ein Klick auf einen POI in der Karte öffnet den Editor,
 ohne die aktuelle Seitenleistenansicht zu wechseln. Ist die projektweite
 POI-Liste geöffnet, markiert sie den ausgewählten Eintrag. Verbergen Suche oder
 Filter den POI, werden nur die widersprechenden Einstellungen zurückgesetzt.
