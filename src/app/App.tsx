@@ -53,7 +53,7 @@ import {
   DISTANCE_MARKER_MIN_STEP_KM,
 } from '../domain/routeMetrics'
 import { initialProject } from '../domain/project'
-import { editRouteWaypoints, type WaypointEdit } from '../domain/routeEditing'
+import { editRouteWaypoints, moveRoute, type WaypointEdit } from '../domain/routeEditing'
 import { removePoiRouteAssignments, setPoiRouteAssignment } from '../domain/poiAssignments'
 import { nextVisibility } from '../domain/visibility'
 import { withRoutingInputs } from '../domain/routeSegments'
@@ -1048,6 +1048,7 @@ function App() {
             ? <RouteList key={sidebarCollapsed ? 'compact' : 'expanded'} project={project}
               units={settings.units} compact={sidebarCollapsed}
               onCreateRoute={openRouteCreationDialog}
+              onMoveRoute={(id, index) => editProject('Touren neu angeordnet', (current) => moveRoute(current, id, index))}
               openRouteMenu={openRouteMenu} setOpenRouteMenu={setOpenRouteMenu}
               routeMenuRef={routeMenuRef} routeMenuPopoverRef={routeMenuPopoverRef}
               routeMenuButtonRef={routeMenuButtonRef} routeCardRefs={routeCardRefs}

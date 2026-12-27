@@ -1,6 +1,16 @@
 import type { Coordinate, ProjectFile, Route, RouteNode, RouteSegmentMode } from './routeModel'
 import { withRoutingInputs } from './routeSegments'
 
+export function moveRoute(project: ProjectFile, id: string, destination: number): ProjectFile {
+  const from = project.routes.findIndex((route) => route.id === id)
+  if (from < 0 || destination === from || !Number.isInteger(destination) ||
+      destination < 0 || destination >= project.routes.length) return project
+  const routes = project.routes.slice()
+  routes.splice(from, 1)
+  routes.splice(destination, 0, project.routes[from])
+  return { ...project, routes }
+}
+
 type NewWaypoint = {
   nodeId: string
   coordinate: Coordinate

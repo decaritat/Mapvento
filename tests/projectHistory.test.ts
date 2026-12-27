@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { initialProject, normalizeProject } from '../src/domain/project'
+import { moveRoute } from '../src/domain/routeEditing'
 import { historyBudget, recordEdit, replay, startHistory } from '../src/domain/projectHistory'
 import { removePoiRouteAssignments, setPoiRouteAssignment } from '../src/domain/poiAssignments'
 import type { MapPoint, ProjectFile, Route } from '../src/domain/routeModel'
@@ -17,6 +18,18 @@ const point: MapPoint = { id: 'p', name: 'Quelle', description: '', source: 'poi
 const project: ProjectFile = { ...initialProject, routes: [route, other], points: [point] }
 
 describe('project history', () => {
+  it('reorders live routes without restoring stale routing data or losing redo on invalid moves', () => {
+    const moved = recordEdit(startHistory(project), moveRoute(project, other.id, 0), 'reorder')!
+    const ready: Route = { ...other, geometry: [[8, 49], [9, 50]], routingState: 'ready', visibility: 'hidden' }
+    const undone = replay({ ...moved, project: { ...moved.project, routes: [ready, route] } }, 'undo')
+    expect(undone.project.routes).toEqual([route, ready])
+    for (const index of [-1, 0, 0.5, 2]) {
+      expect(recordEdit(undone, moveRoute(undone.project, route.id, index), 'invalid')).toBe(undone)
+    }
+    expect(moveRoute(undone.project, 'missing', 1)).toBe(undone.project)
+    expect(replay(undone, 'redo').project.routes).toEqual([ready, route])
+  })
+
   it('undoes a deletion before a node change, preserving the current view and unrelated selection', () => {
     const moved: Route = {
       ...route, nodes: [route.nodes[0], { ...route.nodes[1], coordinate: [9, 51] }],

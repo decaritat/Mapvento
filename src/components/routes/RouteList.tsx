@@ -8,6 +8,7 @@ import type { Units } from '../../domain/settings'
 import { DEFAULT_ROUTE_COLOR, getDisplayedRouteCoordinates, type ProjectFile, type Route } from '../../domain/routeModel'
 import { getPoiIcon, getPoiIconCategory, poiIconSvg } from '../../integrations/map/poiIcons'
 import { VisibilityButton } from '../shared/VisibilityButton'
+import { RouteMoveHandle } from './RouteMoveHandle'
 
 type RouteMenu = { routeId: string; top: number; left: number }
 type PoiSortBy = 'name' | 'category' | 'route'
@@ -49,11 +50,12 @@ function sortRoutePois(points: MapPoint[], route: Route, sort: PoiSort) {
 
 export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuRef, routeMenuPopoverRef,
   routeMenuButtonRef, routeCardRefs, selectRoute, focusRoute, cycleVisibility, openRouteActions, showRouteProperties, exportRoute, compact,
-  selectedPoi, onSelectPoi,
+  selectedPoi, onSelectPoi, onMoveRoute,
   openImageExport, confirmDeleteRoute, onCreateRoute, units }: {
   units: Units
   compact: boolean
   onCreateRoute: () => void
+  onMoveRoute: (id: string, index: number) => void
   project: ProjectFile
   selectedPoi: PoiSelection | null
   onSelectPoi: (point: MapPoint) => void
@@ -138,7 +140,7 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
             </button>
           </div>
           <div className="route-list" onScroll={() => setTooltip(null)}>
-            {project.routes.map((route) => {
+            {project.routes.map((route, index) => {
               const metrics = routeMetrics(route)
               const display = formatRouteMetrics(metrics, units)
               const active = route.id === project.activeRouteId
@@ -154,6 +156,10 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
                       else routeCardRefs.current.delete(route.id)
                     }}
                   >
+                    {!compact && project.routes.length > 1 && (
+                      <RouteMoveHandle name={route.name} index={index} count={project.routes.length}
+                        onMove={(destination) => onMoveRoute(route.id, destination)} />
+                    )}
                     <button
                       className="route-card-main"
                       type="button"

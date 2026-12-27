@@ -10,6 +10,7 @@ once released versions are maintained.
 
 ### Added
 
+- Reorder tours by dragging from a route card’s left edge or using the arrow, Home and End keys. The project saves the order and supports undo and redo.
 - Show assigned POIs in collapsible route cards with sorting by name, symbol category, and route position.
 - Assign project POIs to multiple tours, search and select them in a compact list, and show, dim, or hide them on the map.
   Each route controls its tour's visibility; shared POIs follow the most visible assigned tour, limited by their own setting.

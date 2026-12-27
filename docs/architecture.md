@@ -220,7 +220,11 @@ saves the current project, including any open name and description draft.
 [`projectHistory.ts`](../src/domain/projectHistory.ts) records inverse changes
 to project fields, individual routes and contiguous blocks of points. Edits
 preserve the order and identity of unaffected items. GPX insertion and its
-waypoints form one operation. Metadata changes leave live routing data alone.
+waypoints form one operation. `ProjectFile.routes` defines tour order in the
+sidebar and saved project. A reorder records only a permutation of indices,
+so undo and redo move live routes without reverting visibility or routing
+results. POI assignments continue to reference route IDs.
+Metadata changes leave live routing data alone.
 Replaying a geometry change captures the outgoing route with its latest results,
 preserves current visibility, and resets routing jobs for the restored route.
 Completed geometry is reused; missing segments can be requested again.

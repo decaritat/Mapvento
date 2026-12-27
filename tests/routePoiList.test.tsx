@@ -49,6 +49,7 @@ function renderRouteList(project: ProjectFile) {
           units={DEFAULT_SETTINGS.units}
           compact={false}
           onCreateRoute={vi.fn()}
+          onMoveRoute={vi.fn()}
           openRouteMenu={null}
           setOpenRouteMenu={() => {}}
           routeMenuRef={createRef<HTMLDivElement>()}
