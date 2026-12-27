@@ -390,19 +390,18 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
                 >
                   Als Bild exportieren…
                 </button>
-                {openMenuRoute.editable && (
-                  <button
-                    className="route-menu-item"
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setOpenRouteMenu(null)
-                      void exportRoute(openMenuRoute)
-                    }}
-                  >
-                    GPX exportieren
-                  </button>
-                )}
+                <button
+                  className="route-menu-item"
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenRouteMenu(null)
+                    routeMenuButtonRef.current?.focus()
+                    void exportRoute(openMenuRoute)
+                  }}
+                >
+                  GPX exportieren
+                </button>
                 <button
                   className="route-menu-item danger"
                   type="button"

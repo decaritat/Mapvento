@@ -1,8 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
-import { parseGpx, toGpx } from '../../domain/gpx'
+import { createGpxExport, parseGpx, type GpxExportFile } from '../../domain/gpx'
 import { initialProject, normalizeProject } from '../../domain/project'
-import type { ProjectFile, Route } from '../../domain/routeModel'
+import type { ProjectFile } from '../../domain/routeModel'
 import type { ExitChoice } from '../../components/exit/ExitDialog'
 import { openDesktopGpxFile, openProjectFile, readTextFile, saveProjectFile, saveTextFile, type ProjectFileReference } from './projectFileAdapter'
 import { DialogHistory, type ExportKind } from './dialogHistory'
@@ -14,9 +14,8 @@ function isAclDenied(error: unknown) {
 
 const unavailableFileDialog = 'Dateidialog in dieser Umgebung nicht verfügbar. Bitte Mapvento als Desktop-App oder in einem externen Browser öffnen.'
 
-export function useProjectFiles({ project, activeRoute, replaceProject, editProject, setLayerId, setNotice, reportProblem, onProjectReplaced }: {
+export function useProjectFiles({ project, replaceProject, editProject, setLayerId, setNotice, reportProblem, onProjectReplaced }: {
   project: ProjectFile
-  activeRoute: Route | undefined
   replaceProject: (project: ProjectFile) => void
   editProject: EditProject
   setLayerId: Dispatch<SetStateAction<string>>
@@ -35,6 +34,7 @@ export function useProjectFiles({ project, activeRoute, replaceProject, editProj
   const history = historyRef.current
   const openRequest = useRef(0)
   const saving = useRef(false)
+  const exportingGpx = useRef(false)
   const pendingOpen = useRef<{
     request: number
     generation: number
@@ -88,30 +88,50 @@ export function useProjectFiles({ project, activeRoute, replaceProject, editProj
     return true
   }
 
-  async function exportRoute(route = activeRoute) {
-    if (!route) return
-    if (!route.editable) {
-      reportProblem('Schreibgeschützte GPX-Routen können nicht exportiert werden. Bitte eine bearbeitbare Route auswählen.')
-      return
+  async function saveGpxFile(file: GpxExportFile): Promise<
+    { status: 'saved' | 'download' | 'cancelled' } | { status: 'error'; message: string }
+  > {
+    if (exportingGpx.current) {
+      const message = 'Ein GPX-Export läuft bereits. Bitte warten und erneut versuchen.'
+      setNotice(message)
+      return { status: 'error', message }
     }
+    exportingGpx.current = true
     try {
       const context = getExportContext('gpx')
       const directory = await saveTextFile(
-        `${route.name.toLowerCase().replaceAll(/[^a-z0-9]+/gi, '-') || 'route'}.gpx`,
-        toGpx(route, project.points),
+        file.filename,
+        file.content,
         'application/gpx+xml',
         context.directory,
         context.projectPath,
       )
       if (directory) context.remember(directory)
-      setNotice('GPX exportiert.')
+      return { status: directory === null ? 'download' : 'saved' }
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
-        setNotice('GPX-Export abgebrochen.')
-        return
+        return { status: 'cancelled' }
       }
-      reportProblem(isAclDenied(error) ? unavailableFileDialog : 'GPX konnte nicht gespeichert werden. Bitte erneut versuchen.')
+      const message = isAclDenied(error) ? unavailableFileDialog : 'GPX-Datei konnte nicht gespeichert werden. Bitte erneut versuchen.'
+      reportProblem(message)
+      return { status: 'error', message }
+    } finally {
+      exportingGpx.current = false
     }
+  }
+
+  async function exportRouteGpx(routeId: string) {
+    let file: GpxExportFile
+    try {
+      [file] = createGpxExport(project, new Set([routeId]), 'combined', false)
+    } catch {
+      reportProblem('Die GPX-Datei konnte nicht erstellt werden. Bitte die Tourdaten prüfen.')
+      return
+    }
+    const result = await saveGpxFile(file)
+    if (result.status === 'saved') setNotice('GPX exportiert.')
+    else if (result.status === 'download') setNotice('GPX-Download gestartet.')
+    else if (result.status === 'cancelled') setNotice('GPX-Export abgebrochen.')
   }
 
   async function saveProject(projectToSave = project, saveAs = false) {
@@ -336,7 +356,8 @@ export function useProjectFiles({ project, activeRoute, replaceProject, editProj
   }
 
   return {
-    exportRoute,
+    saveGpxFile,
+    exportRouteGpx,
     saveProject,
     confirmBeforeExit,
     isProjectDirty,

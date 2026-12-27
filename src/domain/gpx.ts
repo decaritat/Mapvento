@@ -8,6 +8,7 @@ import {
   getDisplayedRouteCoordinates,
   type Coordinate,
   type MapPoint,
+  type ProjectFile,
   type Route,
   type RouteNode,
 } from './routeModel'
@@ -29,13 +30,24 @@ export function toGpx(
   points: MapPoint[],
   fallback: ElevationProvider = defaultElevationProvider,
 ) {
-  if (!route.editable) {
-    throw new Error('Schreibgeschützte GPX-Routen können nicht exportiert werden.')
-  }
+  return serializeGpx(route, [route], points, fallback)
+}
+
+export function lacksOriginalGpxTrack(route: Route) {
+  return !route.editable && !route.originalGpxTrack
+}
+
+function serializeRouteTrack(route: Route, fallback: ElevationProvider) {
+  if (!route.editable && route.originalGpxTrack) return exportOriginalTrack(route.originalGpxTrack)
+
   const routeCoordinates = getDisplayedRouteCoordinates(route)
-  const elevations = getDisplayedRouteElevations(route, fallback)
+  const elevations = route.editable ? getDisplayedRouteElevations(route, fallback) : route.elevations
   const timestamps =
     route.timestamps?.length === routeCoordinates.length ? route.timestamps : []
+  const trackType = route.editable ? route.type : route.gpxType
+  const type = trackType ? `<type>${escapeXml(trackType)}</type>` : ''
+  const coordinate = (value: number) => route.editable ? value.toFixed(7)
+    : value.toLocaleString('en-US', { useGrouping: false, maximumSignificantDigits: 21 })
   const track = routeCoordinates
     .map(([lon, lat], index) => {
       const timestamp = timestamps[index]
@@ -43,10 +55,23 @@ export function toGpx(
         timestamp && Number.isFinite(Date.parse(timestamp))
           ? `<time>${escapeXml(timestamp)}</time>`
           : ''
-      return `      <trkpt lat="${lat.toFixed(7)}" lon="${lon.toFixed(7)}"><ele>${elevations[index]}</ele>${time}</trkpt>`
+      const height = elevations?.[index]
+      const ele = height !== undefined && Number.isFinite(height) ? `<ele>${height}</ele>` : ''
+      return `      <trkpt lat="${coordinate(lat)}" lon="${coordinate(lon)}">${ele}${time}</trkpt>`
     })
     .join('\n')
-  const waypoints = points
+  return `  <trk><name>${escapeXml(route.name)}</name><desc>${escapeXml(route.description)}</desc>${type}<trkseg>
+${track}
+    </trkseg></trk>`
+}
+
+function serializeGpx(
+  metadata: { name: string; description: string },
+  routes: Route[],
+  points: MapPoint[],
+  fallback = defaultElevationProvider,
+) {
+  const waypoints = [...new Map(points.map((point) => [point.id, point])).values()]
     .map(
       (point) =>
         `  <wpt lat="${point.coordinate[1].toFixed(7)}" lon="${point.coordinate[0].toFixed(7)}"><name>${escapeXml(
@@ -55,13 +80,55 @@ export function toGpx(
     )
     .join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Mapvento" xmlns="http://www.topografix.com/GPX/1/1">
-  <metadata><name>${escapeXml(route.name)}</name><desc>${escapeXml(route.description)}</desc></metadata>
+<gpx version="1.1" creator="Mapvento" xmlns="${gpx11Namespace}">
+  <metadata><name>${escapeXml(metadata.name)}</name><desc>${escapeXml(metadata.description)}</desc></metadata>
 ${waypoints}
-  <trk><name>${escapeXml(route.name)}</name><type>${route.type}</type><trkseg>
-${track}
-    </trkseg></trk>
+${routes.map((route) => serializeRouteTrack(route, fallback)).join('\n')}
 </gpx>`
+}
+
+export type GpxExportFile = { filename: string; content: string }
+
+function filenameStem(name: string) {
+  const stem = name.toLowerCase().normalize('NFKD').replaceAll(/\p{Mark}/gu, '')
+    .replaceAll(/[^a-z0-9]+/g, '-').slice(0, 200).replace(/^-|-$/g, '') || 'tour'
+  return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(stem) ? `tour-${stem}` : stem
+}
+
+export function createGpxExport(
+  project: Pick<ProjectFile, 'name' | 'description' | 'routes' | 'points'>,
+  selectedIds: ReadonlySet<string>,
+  mode: 'combined' | 'separate',
+  includeUnassigned: boolean,
+): GpxExportFile[] {
+  const routes = project.routes.filter((route) => selectedIds.has(route.id))
+  if (!routes.length) throw new Error('Keine Tour für den GPX-Export ausgewählt.')
+  const unassigned = includeUnassigned ? project.points.filter((point) => !point.routeIds.length) : []
+  if (mode === 'combined') {
+    const metadata = routes.length === 1 ? routes[0] : project
+    const routeIds = new Set(routes.map(({ id }) => id))
+    const points = project.points.filter((point) => point.routeIds.length
+      ? point.routeIds.some((id) => routeIds.has(id))
+      : includeUnassigned)
+    return [{ filename: `${filenameStem(metadata.name)}.gpx`, content: serializeGpx(metadata, routes, points) }]
+  }
+
+  const used = new Set<string>()
+  const files = routes.map((route) => {
+    const stem = filenameStem(route.name)
+    let filename = `${stem}.gpx`
+    for (let index = 2; used.has(filename); index += 1) filename = `${stem}-${index}.gpx`
+    used.add(filename)
+    const points = project.points.filter((point) => point.routeIds.includes(route.id))
+    return { filename, content: toGpx(route, points) }
+  })
+  if (unassigned.length) {
+    files.push({
+      filename: '_unassigned-poi.gpx',
+      content: serializeGpx({ name: 'Unzugeordnete POIs', description: '' }, [], unassigned),
+    })
+  }
+  return files
 }
 
 function completeElevations(elevations: number[]) {
@@ -113,7 +180,9 @@ function parseCoordinate(element: Element): Coordinate | null {
   return [longitude, latitude]
 }
 
-const gpxNamespaces = [null, 'http://www.topografix.com/GPX/1/0', 'http://www.topografix.com/GPX/1/1']
+const gpx10Namespace = 'http://www.topografix.com/GPX/1/0'
+const gpx11Namespace = 'http://www.topografix.com/GPX/1/1'
+const gpxNamespaces = [null, gpx10Namespace, gpx11Namespace]
 const xmlnsNamespace = 'http://www.w3.org/2000/xmlns/'
 
 function parseXmlRoot(xml: string, name: string): Element | null {
@@ -158,6 +227,63 @@ function serializeTrack(root: Element, track: Element) {
     }
   }
   return new XMLSerializer().serializeToString(standaloneTrack)
+}
+
+function exportOriginalTrack(xml: string) {
+  const track = parseXmlRoot(xml, 'trk')
+  if (!track) throw new Error('Gespeicherter GPX-Originaltrack ist ungültig.')
+  if (track.namespaceURI === gpx11Namespace) {
+    if (track.prefix && !track.hasAttributeNS(xmlnsNamespace, 'xmlns')) {
+      track.setAttributeNS(xmlnsNamespace, 'xmlns', '')
+    }
+    return new XMLSerializer().serializeToString(track)
+  }
+
+  // Older GPX uses the same geometry but needs the 1.1 namespace and field layout.
+  const document = track.ownerDocument
+  function convert(element: Element): Element {
+    const target = document.createElementNS(gpx11Namespace, element.localName)
+    for (const attribute of element.attributes) {
+      if (attribute.namespaceURI !== xmlnsNamespace || attribute.name !== 'xmlns') {
+        target.setAttributeNS(attribute.namespaceURI, attribute.name, attribute.value)
+      }
+    }
+    const extensions = document.createElementNS(gpx11Namespace, 'extensions')
+    for (const child of element.childNodes) {
+      if (!(child instanceof Element)) {
+        target.append(child.cloneNode(true))
+      } else if (child.namespaceURI !== element.namespaceURI || ['course', 'speed'].includes(child.localName)) {
+        const preserved = child.namespaceURI ? child.cloneNode(true) : document.createElementNS(gpx10Namespace, child.localName)
+        if (!child.namespaceURI) preserved.textContent = child.textContent
+        extensions.append(preserved)
+      } else if (child.localName === 'extensions') {
+        for (const extension of child.childNodes) extensions.append(extension.cloneNode(true))
+      } else if (child.localName === 'url') {
+        const link = document.createElementNS(gpx11Namespace, 'link')
+        link.setAttribute('href', child.textContent ?? '')
+        const label = children(element, 'urlname')[0]
+        if (label) {
+          const linkText = document.createElementNS(gpx11Namespace, 'text')
+          linkText.textContent = label.textContent
+          link.append(linkText)
+        }
+        target.append(link)
+      } else if (child.localName === 'urlname') {
+        if (!children(element, 'url').length) {
+          const label = document.createElementNS(gpx10Namespace, 'urlname')
+          label.textContent = child.textContent
+          extensions.append(label)
+        }
+      } else {
+        target.append(convert(child))
+      }
+    }
+    if (extensions.hasChildNodes()) {
+      target.insertBefore(extensions, element.localName === 'trk' ? children(target, 'trkseg')[0] ?? null : null)
+    }
+    return target
+  }
+  return new XMLSerializer().serializeToString(convert(track))
 }
 
 export function parseGpx(xml: string): ParsedGpx | null {

@@ -11,11 +11,12 @@ once released versions are maintained.
 ### Added
 
 - Reorder tours by dragging from a route card’s left edge or using the arrow, Home and End keys. The project saves the order and supports undo and redo.
+- Export selected tours and their assigned POIs as one GPX or separate files, optionally including unassigned POIs.
 - Show assigned POIs in collapsible route cards with sorting by name, symbol category, and route position.
 - Assign project POIs to multiple tours, search and select them in a compact list, and show, dim, or hide them on the map.
   Each route controls its tour's visibility; shared POIs follow the most visible assigned tour, limited by their own setting.
   Migrate existing projects with POI assignments and visibility preserved where available.
-  Import each GPX track as a separate tour in file order, preserve its original track data, and assign file-level waypoints to every imported tour without duplicating them.
+  Import each GPX track as a separate tour in file order, preserve its original track data for re-export, and assign file-level waypoints to every imported tour without duplicating them.
 
 ## [0.5.0] - 2026-12-19
 

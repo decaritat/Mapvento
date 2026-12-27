@@ -276,11 +276,18 @@ segments, point values (including missing elevations and times), metadata
 and extensions, independently of the geometry and elevations used for
 display. Project loading checks that this XML is a track and matches the
 read-only route geometry. Earlier imports cannot recover original track data.
-GPX export is currently available for
-editable routes and exports their displayed geometry, not their segment modes.
-File operations are adapted for Tauri's native dialogs,
-browser file-system pickers, or a browser download fallback when a picker is
-unavailable.
+GPX 1.1 export uses the displayed geometry of editable routes, not their
+segment modes. It embeds the preserved Track XML for read-only GPX 1.1
+routes, and maps GPX 1.0 or namespace-less tracks to GPX 1.1 without
+recalculating their point data. Older project imports without original
+Track XML are reconstructed from available project data after a warning.
+The export uses project tour order and matches POIs by tour assignment,
+without filtering by visibility. A combined file includes each relevant POI
+once; separate files include each tour's POIs, with an optional POI-only file
+for unassigned points. Export does not modify the project or its history.
+Each output uses the existing Tauri save dialog or browser file picker.
+Without a browser picker, each explicit file action starts a download;
+the application does not treat that as a confirmed local write.
 
 On desktop, dialog locations are stored locally, separately from project
 files. Project opening and GPX import each remember their last successful
@@ -290,7 +297,6 @@ Save As copies the export locations to the new project path. Missing export
 directories fall back to the project directory, then the user's home
 directory; unsaved projects and first-use project-open and GPX-import dialogs
 start in the home directory.
-The browser's file-selection behavior is unchanged.
 
 Implementation: [`project.ts`](../src/domain/project.ts),
 [`gpx.ts`](../src/domain/gpx.ts),

@@ -61,6 +61,7 @@ export async function saveTextFile(filename: string, content: string, type: stri
   anchor.click()
   anchor.remove()
   URL.revokeObjectURL(url)
+  return null
 }
 
 export async function saveProjectFile(

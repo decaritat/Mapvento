@@ -61,6 +61,8 @@ import { remainingActiveRoute, type HistoryDirection } from '../domain/projectHi
 import { useProjectHistory } from '../features/project-history/useProjectHistory'
 import { HistoryControls } from '../features/project-history/HistoryControls'
 import { useProjectFiles } from '../features/project-files/useProjectFiles'
+import { GpxExportDialog } from '../features/project-files/GpxExportDialog'
+import { lacksOriginalGpxTrack } from '../domain/gpx'
 import { uid } from '../domain/uid'
 import { createPoiDraftFromOsmPlace } from '../features/osm-places/poiDraft'
 import type { Place } from '../features/osm-places/places'
@@ -135,6 +137,7 @@ function App() {
   const [routeCreationDialogOpen, setRouteCreationDialogOpen] = useState(false)
   const [routeCreationMode, setRouteCreationMode] = useState<'new' | 'gpx'>('new')
   const [imageExportRoute, setImageExportRoute] = useState<Route | null>(null)
+  const [gpxExport, setGpxExport] = useState<{ routeId?: string; restoreFocus?: HTMLElement | null } | null>(null)
   const [elevationExpanded, setElevationExpanded] = useState(false)
   const { notice, setNotice, problems, reportProblem, dismissProblem } = useNotifications(initial.warning)
   useEffect(() => {
@@ -579,7 +582,8 @@ function App() {
   }
 
   const {
-    exportRoute,
+    exportRouteGpx,
+    saveGpxFile,
     saveProject,
     confirmBeforeExit,
     isProjectDirty,
@@ -590,7 +594,7 @@ function App() {
     importProject,
     getExportContext,
   } = useProjectFiles({
-    project, activeRoute, replaceProject, editProject, setLayerId, setNotice, reportProblem,
+    project, replaceProject, editProject, setLayerId, setNotice, reportProblem,
     onProjectReplaced: () => {
       setProjectGeneration((generation) => generation + 1)
       cancelProjectNameEdit()
@@ -598,6 +602,7 @@ function App() {
       setPointEditor(null)
       setPoiIconPickerOpen(false)
       setOpenRouteMenu(null)
+      setGpxExport(null)
       setSelectedNode(null)
       setHoveredProfilePoint(null)
       setContextMenu(null)
@@ -666,7 +671,7 @@ function App() {
   })
 
   const dialogOpen = routePropertiesOpen || aboutOpen || cacheOpen || settingsOpen || routeCreationDialogOpen ||
-    exitDialogOpen || projectChangeDialogOpen || Boolean(availableUpdate || osmPlaces.selectedPlace || imageExportRoute)
+    exitDialogOpen || projectChangeDialogOpen || Boolean(availableUpdate || osmPlaces.selectedPlace || imageExportRoute || gpxExport)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -923,6 +928,7 @@ function App() {
         }}
         saveProject={() => { void saveProject(projectWithDraft().projectToSave) }}
         saveProjectAs={() => { void saveProject(projectWithDraft().projectToSave, true) }} importProject={importProject}
+        exportGpx={project.routes.length ? () => setGpxExport({}) : undefined}
         openCache={() => setCacheOpen(true)} openAbout={() => setAboutOpen(true)} openSettings={() => setSettingsOpen(true)}
         desktop={isTauri()} exitApp={() => { void exitApp() }}>
         <HistoryControls undoLabel={undoLabel} redoLabel={redoLabel}
@@ -1054,7 +1060,10 @@ function App() {
               routeMenuButtonRef={routeMenuButtonRef} routeCardRefs={routeCardRefs}
               selectRoute={selectRoute} focusRoute={focusRouteOnMap} cycleVisibility={cycleVisibility}
               openRouteActions={openRouteActions}
-              showRouteProperties={showRouteProperties} exportRoute={exportRoute}
+              showRouteProperties={showRouteProperties} exportRoute={async (route) => {
+                if (lacksOriginalGpxTrack(route)) setGpxExport({ routeId: route.id, restoreFocus: routeMenuButtonRef.current })
+                else await exportRouteGpx(route.id)
+              }}
               selectedPoi={selectedPoi}
               onSelectPoi={(point) => {
                 setSelectedPoi({ pointId: point.id, source: 'list' })
@@ -1220,6 +1229,9 @@ function App() {
         layerIds={[layerId, ...(project.mapOverlayIds ?? [])]} retry={retryMapLayer}
         project={project} mapZoom={mapZoom}
         diagnosticsEnabled={settings.developer.cacheDiagnostics} reportProblem={reportProblem} />}
+      {gpxExport && createPortal(<GpxExportDialog project={project} routeId={gpxExport.routeId}
+        restoreFocus={gpxExport.restoreFocus} saveFile={saveGpxFile} onNotice={setNotice}
+        onProblem={reportProblem} onClose={() => setGpxExport(null)} />, document.body)}
       {imageExportRoute && <ImageExportDialog
         project={project}
         route={imageExportRoute}

@@ -442,11 +442,27 @@ Enthält ein Track keine Punkte oder ungültige Koordinaten, wird die gesamte
 Datei abgelehnt. Ungültige Wegpunkte werden dagegen mit einem Hinweis
 übersprungen. Du kannst den gesamten Import mit einem Schritt rückgängig machen.
 Importierte Strecken und Wegpunkte sind schreibgeschützt. Die ursprünglichen
-Trackdaten bleiben in der Projektdatei erhalten; der GPX-Export importierter
-Touren ist noch nicht verfügbar.
-Eigene, bearbeitbare Routen lassen sich über **⋮ → GPX exportieren** als
-`.gpx`-Datei ausgeben. Projekt- und Routenname sowie Beschreibung werden
-beim Export übernommen.
+Trackdaten bleiben in der Projektdatei erhalten.
+
+- Für eine einzelne Tour wählst du an der Routenkarte **⋮ → GPX exportieren**.
+  Die Datei enthält den Track und die dieser Tour zugeordneten POIs.
+- Über **Hauptmenü → GPX Export** kannst du Touren abwählen
+  und eine gemeinsame Datei oder eine Datei pro Tour ausgeben. Die gemeinsame
+  Datei übernimmt die Tour-Reihenfolge und enthält geteilte POIs nur einmal.
+  In Einzeldateien steht ein geteilter POI in jeder passenden Datei.
+- **Alle unzugeordneten POIs exportieren** ist standardmäßig aus. Aktivierst
+  du die Option, landen diese POIs in der gemeinsamen Datei oder separat in
+  `_unassigned-poi.gpx`. Ausgeblendete Touren und POIs werden genauso exportiert
+  wie sichtbare.
+
+Importierte Tracks werden nicht neu berechnet. Fehlen in einem älteren
+Projekt die Original-Trackdaten, warnt Mapvento vor dem Export und verwendet
+nur die noch gespeicherten Daten.
+
+Unter Windows und Ubuntu öffnet die Desktop-App pro Datei einen
+Speicherdialog. Im Browser erscheint je nach Unterstützung ein Dateidialog
+oder ein Download startet. Beim getrennten Export bestätigst du jede Datei
+einzeln; bereits gespeicherte Dateien bleiben beim Abbruch erhalten.
 
 ### Karte als Bild exportieren
 
@@ -471,12 +487,14 @@ die exportierten Bilder.
 
 ![Hauptmenü mit nummerierten Einträgen](images/mapvento-main-menu_de.png)
 
-Das Hauptmenü enthält: (1) Neues Projekt, (2) Projekt öffnen, (3) Projekt
+Die Abbildung zeigt das Hauptmenü vor Einführung des GPX-Mehrfachexports:
+(1) Neues Projekt, (2) Projekt öffnen, (3) Projekt
 speichern, (4) Projekt speichern unter, (5) Einstellungen, (6) Cache
 verwalten, (7) Info.
 
 - **Neues Projekt**, **Projekt öffnen**, **Projekt speichern** und
   **Projekt speichern unter**
+- **GPX Export**, wenn das Projekt Touren enthält
 - **Einstellungen**
 - **Cache verwalten**
 - **Info** mit Version, Datenquellen, Projektlinks und Drittkomponenten-Lizenzen
