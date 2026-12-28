@@ -8,6 +8,8 @@ once released versions are maintained.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
 ### Added
 
 - Reorder tours by dragging from a route card’s left edge or using the arrow, Home and End keys. The project saves the order and supports undo and redo.
