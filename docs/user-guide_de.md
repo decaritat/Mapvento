@@ -317,12 +317,18 @@ nur die Zuordnung zu dieser Tour. Das projektweite Löschen bleibt eine eigene
 Aktion im POI-Editor. Beim Öffnen älterer Projekte bleiben Routen und POIs
 erhalten; POIs aus Projekten vor Version 4 starten zunächst unzugeordnet.
 
-**POI auswählen:** Klicke in der POI-Liste auf den Eintrag oder wähle ihn
-mit der Tastatur. Die Karte zentriert den POI ohne Änderung der Zoomstufe und
-markiert ihn orange, sofern er eingeblendet ist. Ein Klick auf einen POI in der Karte öffnet den Editor,
-ohne die aktuelle Seitenleistenansicht zu wechseln. Ist die projektweite
-POI-Liste geöffnet, markiert sie den ausgewählten Eintrag. Verbergen Suche oder
-Filter den POI, werden nur die widersprechenden Einstellungen zurückgesetzt.
+**POI auswählen:** Wähle den Eintrag in der projektweiten POI-Liste oder in
+der POI-Liste einer Tour per Klick oder mit der Tastatur. Die Karte zentriert den
+POI ohne Änderung der Zoomstufe und markiert ihn orange, sofern er eingeblendet
+ist. Wählst du einen anderen POI, wechselt die Markierung. Wählst du denselben
+Eintrag erneut, verschwindet sie, ohne dass sich die Karte bewegt.
+
+Ein Klick auf einen POI in der Karte öffnet den Editor, ohne die aktuelle
+Seitenleistenansicht zu wechseln. Ist die projektweite POI-Liste geöffnet,
+markiert sie den ausgewählten Eintrag. Verbergen Suche oder Filter den POI,
+werden nur die widersprechenden Einstellungen zurückgesetzt. Die Markierung
+in der Karte und in den Listen verschwindet auch beim Werkzeugwechsel,
+beim Öffnen eines neuen POI-Entwurfs und beim Schließen der POI-Eigenschaften.
 
 **POI bearbeiten:** Öffne den POI per Klick oder mit **Tab** und **Eingabe**.
 Im Dialog kannst du Symbol, Titel und Beschreibung ändern.

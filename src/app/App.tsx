@@ -323,6 +323,7 @@ function App() {
     : errorBanner
 
   function activateToolMode(mode: ToolMode) {
+    if (mode !== toolMode) setSelectedPoi(null)
     setToolMode(mode)
     setNotice(
       mode === 'pan'
@@ -338,6 +339,7 @@ function App() {
   }
 
   const openPointEditor = useCallback((point: MapPoint, isNew: boolean, clientX: number, clientY: number) => {
+    if (isNew) setSelectedPoi(null)
     const dialogWidth = Math.min(390, window.innerWidth - 16)
     const dialogHeight = Math.min(600, window.innerHeight - 16)
     const gap = 18
@@ -364,6 +366,11 @@ function App() {
       left,
     })
   }, [])
+
+  function closePointEditor() {
+    setPointEditor(null)
+    setSelectedPoi(null)
+  }
 
   const createPoiFromOsm = useCallback((place: Place, clientX: number, clientY: number) => {
     if (routeEditor) {
@@ -479,6 +486,15 @@ function App() {
   useEffect(() => {
     clearSearchLayerRef.current = clearSearchLayer
   }, [clearSearchLayer])
+
+  function selectPoiFromList(point: MapPoint) {
+    if (selectedPoi?.pointId === point.id) {
+      setSelectedPoi(null)
+    } else {
+      setSelectedPoi({ pointId: point.id, source: 'list' })
+      focusPointOnMap(point.coordinate)
+    }
+  }
 
   function selectRoute(route: Route) {
     setProject((current) => ({ ...current, activeRouteId: route.id }))
@@ -599,7 +615,7 @@ function App() {
       setProjectGeneration((generation) => generation + 1)
       cancelProjectNameEdit()
       setRouteEditor(null)
-      setPointEditor(null)
+      closePointEditor()
       setPoiIconPickerOpen(false)
       setOpenRouteMenu(null)
       setGpxExport(null)
@@ -779,7 +795,7 @@ function App() {
         ? [...current.points, point]
         : current.points.map((item) => (item.id === point.id ? { ...point, visibility: item.visibility } : item)),
     }))) return
-    setPointEditor(null)
+    closePointEditor()
     setNotice(pointEditor.isNew ? 'POI angelegt.' : 'POI aktualisiert.')
   }
 
@@ -793,7 +809,7 @@ function App() {
       ...current,
       points: current.points.filter((point) => point.id !== pointId),
     }))) return
-    setPointEditor(null)
+    closePointEditor()
     setNotice('POI gelöscht.')
   }
 
@@ -1064,17 +1080,10 @@ function App() {
                 if (lacksOriginalGpxTrack(route)) setGpxExport({ routeId: route.id, restoreFocus: routeMenuButtonRef.current })
                 else await exportRouteGpx(route.id)
               }}
-              selectedPoi={selectedPoi}
-              onSelectPoi={(point) => {
-                setSelectedPoi({ pointId: point.id, source: 'list' })
-                focusPointOnMap(point.coordinate)
-              }}
+              selectedPoi={selectedPoi} onSelectPoi={selectPoiFromList}
               openImageExport={setImageExportRoute} confirmDeleteRoute={confirmDeleteRoute} />
             : <PoiList project={project} compact={sidebarCollapsed} selectedPoi={selectedPoi}
-              onSelectPoi={(point) => {
-                setSelectedPoi({ pointId: point.id, source: 'list' })
-                focusPointOnMap(point.coordinate)
-              }}
+              onSelectPoi={selectPoiFromList}
               onRouteAssignment={changePoiRouteAssignment} onCycleVisibility={cyclePoiVisibility} />}
           {routeEditor &&
             createPortal(
@@ -1096,7 +1105,7 @@ function App() {
                   top={pointEditor.top} left={pointEditor.left} poiIconPickerOpen={poiIconPickerOpen}
                   setPoiIconPickerOpen={setPoiIconPickerOpen} updatePointDraft={updatePointDraft}
                   confirmDeletePoint={confirmDeletePoint} savePointProperties={savePointProperties}
-                  close={() => setPointEditor(null)} />
+                  close={closePointEditor} />
               </>,
               document.body,
             )}

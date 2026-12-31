@@ -127,12 +127,15 @@ before point-to-point overlap; point coordinates and project data are
 unchanged. The layout is recalculated on zoom, movement, and resize, and returns
 to the default when no collision remains.
 
-POI selection is temporary UI state shared by the sidebar and map. Selecting a
-list entry pans to the POI without changing zoom; selecting a marker opens the
-editor without changing the current sidebar view. The POI list marks a
-map-selected entry when that view is open, clearing filters that hide it. The
-selection does not modify project history and is cleared when its POI disappears
-or the project is replaced.
+POI selection is temporary UI state shared by both sidebar lists and the map.
+Selecting a different list entry pans to the POI without changing zoom.
+Selecting the same POI again in either list clears the highlight without
+panning. Selecting a map marker opens the editor without changing the current
+sidebar view. The project POI list marks a map-selected entry when that view is
+open, clearing filters that hide it. Selection is also cleared on tool change,
+when a new POI draft opens, when the POI editor closes, when the selected POI
+disappears, or when the project is replaced. Selection does not modify project
+history.
 
 Each route card has a collapsed POI list containing that route's assignments.
 Its sort mode and direction are temporary UI state. Route-position sorting

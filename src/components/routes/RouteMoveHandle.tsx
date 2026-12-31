@@ -110,6 +110,7 @@ export function RouteMoveHandle({ name, index, count, onMove }: {
         onPointerDown={(event) => {
           const list = event.currentTarget.closest<HTMLElement>('.route-list')
           if (!list || event.button !== 0 || drag) return
+          event.preventDefault()
           event.currentTarget.focus()
           setKeyboardFocus(false)
           event.currentTarget.setPointerCapture(event.pointerId)
