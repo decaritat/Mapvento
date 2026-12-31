@@ -8,6 +8,11 @@ once released versions are maintained.
 
 ## [Unreleased]
 
+### Fixed
+
+- Prevent native text selection when dragging tours in the sidebar.
+- Clear POI highlights on reselection, tool changes, new POI drafts, and when closing the POI editor.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added

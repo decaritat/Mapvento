@@ -69,9 +69,11 @@ describe('application interactions', () => {
       Array.from(list.children).forEach((entry, index) => {
         entry.getBoundingClientRect = () => new DOMRect(0, index * 100 - list.scrollTop, 250, 100)
       })
-      const pointer = (type: string, y: number, x = 14, pointerType = 'mouse') => act(async () => {
-        grip.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }), { pointerType }))
-      })
+      const pointer = async (type: string, y: number, x = 14, pointerType = 'mouse') => {
+        const event = Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }), { pointerType })
+        await act(async () => { grip.dispatchEvent(event) })
+        return event
+      }
       const key = (key: string) => act(async () => {
         grip.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key }))
       })
@@ -87,7 +89,9 @@ describe('application interactions', () => {
       await pointer('pointercancel', 50, 14, 'touch')
       expect(container.querySelector('.route-move')).toBeNull()
       await pointer('pointerover', 50)
-      await pointer('pointerdown', 50)
+      const dragStart = await pointer('pointerdown', 50)
+      expect(dragStart.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(grip)
       await pointer('pointermove', 170)
       await pointer('pointermove', 215)
       await act(async () => vi.waitFor(() => {
@@ -254,6 +258,104 @@ describe('application interactions', () => {
     }
   })
 
+  it.each(['project', 'tour'] as const)('switches and clears POI selection in the %s list', async (list) => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.stubGlobal('scrollTo', vi.fn())
+    const mapSpy = vi.spyOn(L, 'map')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const route = initialProject.routes[0]
+    const points = [
+      { id: 'spring', name: 'Quelle', description: '', source: 'poi', coordinate: [8, 49], routeIds: [route.id] },
+      { id: 'peak', name: 'Gipfel', description: '', source: 'poi', coordinate: [9, 50], routeIds: [route.id] },
+    ]
+    try {
+      await act(async () => root.render(<App />))
+      await importProjectFixture(container, { ...initialProject, points })
+      if (list === 'project') {
+        await act(async () => button(container, 'POIs 2').click())
+      } else {
+        await act(async () => container.querySelector<HTMLElement>('.route-pois summary')!.click())
+      }
+      const entries = Array.from(container.querySelectorAll<HTMLButtonElement>(
+        list === 'project' ? '.poi-list-entry-main' : '.route-poi-item',
+      ))
+      const spring = entries.find((entry) => entry.textContent?.includes('Quelle'))!
+      const peak = entries.find((entry) => entry.textContent?.includes('Gipfel'))!
+      const selectedMarkers = () => Array.from(container.querySelectorAll('.point-marker-selected'),
+        (marker) => marker.getAttribute('aria-label'))
+      const panTo = vi.spyOn(mapSpy.mock.results[0].value as L.Map, 'panTo')
+      await act(async () => spring.click())
+      expect(spring.getAttribute('aria-pressed')).toBe('true')
+      expect(selectedMarkers()).toEqual(['POI Quelle'])
+      await act(async () => peak.click())
+      expect(spring.getAttribute('aria-pressed')).toBe('false')
+      expect(peak.getAttribute('aria-pressed')).toBe('true')
+      expect(selectedMarkers()).toEqual(['POI Gipfel'])
+      panTo.mockClear()
+      await act(async () => peak.click())
+      expect(peak.getAttribute('aria-pressed')).toBe('false')
+      expect(selectedMarkers()).toEqual([])
+      expect(panTo).not.toHaveBeenCalled()
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
+  it('clears POI selection on tool change, new draft, and editor dismissal without recording extra project edits', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.stubGlobal('scrollTo', vi.fn())
+    const mapSpy = vi.spyOn(L, 'map')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const point = { id: 'spring', name: 'Quelle', description: '', source: 'poi', coordinate: [8, 49], routeIds: [] }
+    try {
+      await act(async () => root.render(<App />))
+      await importProjectFixture(container, { ...initialProject, points: [point] })
+      await act(async () => button(container, 'POIs 1').click())
+      const entry = () => container.querySelector<HTMLButtonElement>('.poi-list-entry-main')!
+      const marker = () => container.querySelector<HTMLElement>('[aria-label="POI Quelle"]')!
+      const select = async () => {
+        await act(async () => entry().click())
+        expect(entry().getAttribute('aria-pressed')).toBe('true')
+        expect(marker().classList.contains('point-marker-selected')).toBe(true)
+      }
+      const expectDeselected = () => {
+        expect(entry().getAttribute('aria-pressed')).toBe('false')
+        expect(marker().classList.contains('point-marker-selected')).toBe(false)
+      }
+      await select()
+      await act(async () => button(container, 'Punkt oder POI setzen').click())
+      expectDeselected()
+      await select()
+      const map: L.Map = mapSpy.mock.results[0].value
+      await act(async () => {
+        map.fire('click', { latlng: L.latLng(50, 9), originalEvent: new MouseEvent('click') })
+      })
+      expect(document.querySelector('[aria-label="Neuen POI anlegen"]')).not.toBeNull()
+      expectDeselected()
+      await act(async () => button(document, 'POI-Eigenschaften verwerfen und schließen').click())
+      await act(async () => {
+        marker().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      })
+      expect(document.querySelector('[aria-label="POI Quelle bearbeiten"]')).not.toBeNull()
+      expect(entry().getAttribute('aria-pressed')).toBe('true')
+      expect(marker().classList.contains('point-marker-selected')).toBe(true)
+      await act(async () => {
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      })
+      expect(document.querySelector('.poi-editor')).toBeNull()
+      expectDeselected()
+      expect(container.querySelector<HTMLButtonElement>('[aria-keyshortcuts="Control+Z"]')!.disabled).toBe(true)
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
   it('omits coordinates from the POI dialog and records map drags separately from property edits', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('scrollTo', vi.fn())
@@ -351,6 +453,8 @@ describe('application interactions', () => {
       await changeText(document.querySelector<HTMLInputElement>('[aria-label="POI-Titel"]')!, 'Brunnen')
       await act(async () => button(document, 'POI-Eigenschaften übernehmen').click())
       expect(poi().getLatLng()).toEqual(original)
+      expect(container.querySelector('.route-poi-item.selected')).toBeNull()
+      expect(poi().getElement()?.classList.contains('point-marker-selected')).toBe(false)
       expect(redo().disabled).toBe(true)
       expect(container.querySelector('.point-marker-label')?.textContent).toBe('Brunnen')
       await shortcut('z')
