@@ -53,9 +53,9 @@ oder wähle ihn mit **Tab**, um vorab zu sehen, was sich ändern wird.
 ![Vorschau für Rückgängig in der Browseransicht](images/mapvento-undo_de.png)
 
 Der Verlauf umfasst Projekt- und Routeneigenschaften, ganze Routen,
-Routenpunkte, die Verbindungsart eines Abschnitts und eigene POIs. Ein
-Ziehvorgang oder das gemeinsame **Übernehmen** mehrerer Felder zählt als
-ein Schritt. Ein GPX-Import lässt sich samt allen importierten POIs in
+Routenkopien, Routenpunkte, die Verbindungsart eines Abschnitts und eigene
+POIs. Ein Ziehvorgang oder das gemeinsame **Übernehmen** mehrerer Felder zählt
+als ein Schritt. Ein GPX-Import lässt sich samt allen importierten POIs in
 einem Schritt zurücknehmen und ohne erneute Dateiauswahl wiederholen.
 
 Die Reihenfolge gilt auch beim Wechsel der Route. Wenn du einen Punkt auf
@@ -170,12 +170,29 @@ Routengeometrie exportiert, nicht die Information über die Abschnittsmodi.
 Wenn nicht für die gesamte Geometrie Höhenwerte vorliegen, verwendet das
 Höhenprofil für die ganze Route synthetische Näherungswerte.
 
-### Routeneigenschaften
+### Routenmenü und Eigenschaften
 
-![Menü ⋮ einer Route](images/mapvento-route-menu_de.png)
+Über **⋮** an einer Route öffnest du das Routenmenü.
 
-Öffne über **⋮** an einer Route die **Eigenschaften**: (1) Eigenschaften,
-(2) Als Bild exportieren, (3) GPX exportieren, (4) Route entfernen.
+![Geöffnetes Routenmenü mit nummerierten Einträgen in der Browseransicht](images/mapvento-route-menu_de.png)
+
+(1) **Eigenschaften**, (2) **Als Bild exportieren…**, (3) **GPX exportieren**,
+(4) **Route kopieren**, (5) **Route entfernen**.
+
+Mit **Als Bild exportieren…** speicherst du den aktuellen Kartenausschnitt
+oder die gesamte Route als PNG oder JPG. Welche Karten-Overlays du einblenden
+kannst, steht unter [Karte als Bild exportieren](#karte-als-bild-exportieren).
+
+**GPX exportieren** speichert den Track dieser Tour und ihre zugeordneten POIs
+in einer GPX-Datei für andere Karten- oder Navigations-Apps. Wie du mehrere
+Touren exportierst, steht unter
+[GPX importieren und exportieren](#gpx-importieren-und-exportieren).
+
+**Route kopieren** fügt eine nummerierte Kopie direkt unter dem Original ein
+und wählt sie aus. Der Schreibschutz bleibt erhalten, und zugeordnete POIs
+werden mit der Kopie geteilt statt dupliziert.
+
+Mit **Eigenschaften** öffnest du den Dialog zur Route:
 
 ![Dialog Routeneigenschaften](images/mapvento-route-properties_de.png)
 

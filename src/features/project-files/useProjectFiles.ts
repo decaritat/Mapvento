@@ -21,7 +21,7 @@ export function useProjectFiles({ project, replaceProject, editProject, setLayer
   setLayerId: Dispatch<SetStateAction<string>>
   setNotice: Dispatch<SetStateAction<string>>
   reportProblem: (message: string) => void
-  onProjectReplaced?: () => void
+  onProjectReplaced?: (project: ProjectFile) => void
 }) {
   const savedProject = useRef<string | null>(null)
   savedProject.current ??= JSON.stringify(project)
@@ -211,7 +211,7 @@ export function useProjectFiles({ project, replaceProject, editProject, setLayer
     openRequest.current += 1
     savedProject.current = JSON.stringify(next)
     replaceProject(next)
-    onProjectReplaced?.()
+    onProjectReplaced?.(next)
     setLayerId(next.mapLayerId)
     setNotice('Neues Projekt geöffnet.')
     return true
@@ -280,7 +280,7 @@ export function useProjectFiles({ project, replaceProject, editProject, setLayer
       history.resetUnsaved()
       savedProject.current = JSON.stringify(normalizedProject)
       replaceProject(normalizedProject)
-      onProjectReplaced?.()
+      onProjectReplaced?.(normalizedProject)
       setLayerId(mapLayerId)
       if (warning) reportProblem(`Projekt geöffnet. ${warning} Bitte die Kartenauswahl prüfen.`)
       else setNotice('Projekt geöffnet.')
