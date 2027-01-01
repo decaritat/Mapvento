@@ -170,6 +170,32 @@ Routengeometrie exportiert, nicht die Information über die Abschnittsmodi.
 Wenn nicht für die gesamte Geometrie Höhenwerte vorliegen, verwendet das
 Höhenprofil für die ganze Route synthetische Näherungswerte.
 
+### Route trennen
+
+1. Aktiviere eine sichtbare, bearbeitbare Route und warte.
+   Klicke mit der rechten Maustaste auf die gewünschte Stelle der Routenlinie und wähle *Hier trennen**.
+   Für einen vorhandenen Zwischenpunkt kannst du auch dessen Kontextmenü mit **Umschalt+F10** öffnen, wenn der Punkt den Tastaturfokus hat.
+   Start und Ziel sind keine gültigen Trennpunkte. Bei überlappenden Wegen wählt die Karte die frühere Passage.
+2. Entscheide, ob die beiden Teile die Ausgangsroute **ersetzen** sollen (Voreinstellung) oder ob du sie mit ihren POIs **behalten** möchtest.
+3. Wähle die POI-Zuordnung und bestätige mit **Route trennen**.
+   **Abbrechen** oder **Esc** lässt das Projekt unverändert.
+
+![Dialog „Route trennen“ mit den Voreinstellungen für Ausgangsroute und POIs (Browser unter Windows 11)](images/mapvento-route-split_de.png)
+
+**Automatisch** zählt für jeden POI die nächstgelegene Stelle auf der Route,
+auch wenn er neben dem Weg liegt. Bei gleicher Entfernung gilt die frühere
+Passage. POIs bis einschließlich zum Trennpunkt gehören zu Teil 1, danach
+zu Teil 2. Alternativ ordnest du alle POIs einem der beiden Teile zu.
+Andere Zuordnungen bleiben bestehen. Es entstehen keine POI-Kopien.
+
+Der letztee Wegpunkt von Teil 1 ist zugleich der Start von Teil 2.
+Beide Teile behalten den bisherigen Verlauf ohne Neuberechnung der Wege.
+Höhen und vorhandene Zeiten werden am Schnitt nach Möglichkeit interpoliert.
+Das Höhenprofil und die Statistik gelten jetzt für die jeweilige
+Etappe.
+Mit **Strg+Z** machst du die gesamte Trennung rückgängig.
+Reicht der Verlaufsspeicher dafür nicht aus, bleibt die Route unverändert.
+
 ### Routenmenü und Eigenschaften
 
 Über **⋮** an einer Route öffnest du das Routenmenü.

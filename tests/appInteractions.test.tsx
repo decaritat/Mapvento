@@ -3118,6 +3118,69 @@ describe('application interactions', () => {
     }
   })
 
+  it('splits only from the map, restores focus on cancel and replays without routing', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const mapSpy = vi.spyOn(L, 'map')
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const route = {
+      ...initialProject.routes[0], name: 'Tal', routingState: 'ready',
+      nodes: [{ id: 'a', coordinate: [8, 49] }, { id: 'b', coordinate: [10, 49] }],
+      geometry: [[8, 49], [9, 49], [10, 49]], elevations: [100, 200, 100],
+    }
+    const action = (name: string) => Array.from(document.querySelectorAll('button')).find((b) => b.textContent === name)!
+    const click = async (name: string) => act(async () => { action(name).click() })
+    const titles = () => Array.from(container.querySelectorAll('.route-card-title'), (el) => el.textContent)
+    try {
+      await act(async () => root.render(<App />))
+      const poi = { id: 'hut', name: 'Hütte', description: '', source: 'poi', coordinate: [8.1, 49], routeIds: [route.id] }
+      await importProjectFixture(container, { ...initialProject, routes: [route], points: [poi] })
+      const map: L.Map = mapSpy.mock.results[0].value
+      const openSplitAt = async (longitude: number) => {
+        const event = new MouseEvent('contextmenu', { button: 2 })
+        Object.defineProperty(event, 'target', { value: container.querySelector('.active-route-line') })
+        await act(async () => { map.fire('contextmenu', { originalEvent: event, latlng: L.latLng(49, longitude) }) })
+        await click('Hier trennen')
+      }
+      await openSplitAt(8)
+      expect(container.textContent).toContain('zwischen Start und Ziel')
+      expect(document.querySelector('[aria-labelledby="split-title"]')).toBeNull()
+      await openSplitAt(9)
+      expect(document.querySelector<HTMLInputElement>('input[name="source"]')?.checked).toBe(true)
+      expect(document.querySelector<HTMLInputElement>('input[name="assignment"]')?.checked).toBe(true)
+      await click('Abbrechen')
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)) })
+      expect(document.activeElement).toBe(map.getContainer())
+      expect(titles()).toEqual(['Tal'])
+      await act(async () => button(container, 'Höhenprofil ausklappen').click())
+      const chart = container.querySelector<SVGElement>('.elevation-chart')!
+      await act(async () => {
+        chart.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Home' }))
+        chart.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }))
+      })
+      expect(container.querySelector('.profile-actions')?.textContent).toContain('Start setzen')
+      expect(action('Hier trennen')).toBeUndefined()
+      await openSplitAt(8.5)
+      await act(async () => { document.querySelectorAll<HTMLInputElement>('input[name="source"]')[1].click() })
+      await act(async () => { document.querySelectorAll<HTMLInputElement>('input[name="assignment"]')[2].click() })
+      await click('Route trennen')
+      expect(titles()).toEqual(['Tal', 'Tal (Teil 1)', 'Tal (Teil 2)'])
+      expect(container.querySelector('[aria-label="POIs für Tal (Teil 2), 1 POI"]')).not.toBeNull()
+      expect(container.querySelector('[aria-label="POIs für Tal, 1 POI"]')).not.toBeNull()
+      for (const key of ['z', 'y']) {
+        await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true })) })
+        expect(titles()).toHaveLength(key === 'z' ? 1 : 3)
+      }
+      expect(fetch).not.toHaveBeenCalled()
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+
   it('updates and clears the expanded elevation profile at chart edges', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const mapSpy = vi.spyOn(L, 'map')

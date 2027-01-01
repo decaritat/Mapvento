@@ -94,9 +94,7 @@ export function useRouteRouting(
       if (!routeJobs) {
         routeJobs = new Map()
         for (const segment of segments) {
-          const cached = segment.mode === 'routed'
-            ? route.routingSegments?.find((item) => item.nodeId === segment.to.id && item.key === segment.key)
-            : undefined
+          const cached = route.routingSegments?.find((item) => item.nodeId === segment.to.id && item.key === segment.key)
           if (cached) {
             routeJobs.set(segment.to.id, {
               key: cached.key,
@@ -106,6 +104,14 @@ export function useRouteRouting(
           }
         }
         jobs.current.set(route.id, routeJobs)
+        // A restored fallback already includes the displayed track and may
+        // carry split heights and times. Keep it intact until an explicit retry.
+        if (route.routingState === 'fallback' && route.geometry && routeJobs.size === segments.length &&
+            route.routingSegments?.some((segment) => segment.error)) {
+          completed.current.set(route.id, {
+            key, geometry: route.geometry, state: 'fallback', error: route.routingError, notified: false,
+          })
+        }
       }
       const currentJobs = routeJobs
       const previous = completed.current.get(route.id)

@@ -197,6 +197,20 @@ times. Leaflet draws a non-interactive section in the route color with two
 endpoint markers, even if the active route is hidden. The rest of the route
 stays hidden or appears muted without changing stored visibility or the map view.
 
+[`routeSplit.ts`](../src/domain/routeSplit.ts) splits the active, visible,
+editable route by distance along its displayed track. The map and automatic
+POI assignment use the same nearest-segment projection as the POI list;
+ties prefer the earlier passage, and a POI at the cut goes to the first part.
+Splitting is available from the map context menu only; the elevation profile
+remains an analysis tool.
+Each part gets fresh route and node IDs, a shared cut location, interpolated
+height and (when bracketed) time, and a segment cache keyed to the new nodes.
+Cached segment boundaries identify waypoints on loops; without a cache,
+waypoints are matched to track samples in order. No routing is requested.
+Synthetic heights remain marked as estimates through missing segment heights.
+Subsequent waypoint edits reuse unchanged segments, including clipped straight
+lines. Only POI references change, not the POI objects' identities.
+
 Implementation: [`routing.ts`](../src/domain/routing.ts),
 [`brouter.ts`](../src/features/route-routing/brouter.ts),
 [`useRouteRouting.ts`](../src/features/route-routing/useRouteRouting.ts),
@@ -213,6 +227,9 @@ routing results, and `replaceProject` only for a successful project switch.
 Waypoint edits use `applyProjectEdit` to validate against the latest live
 project and record one step only on acceptance. A rejected or unchanged
 operation leaves any redo steps available.
+Splitting a route records both parts and all POI assignments in one edit.
+If either direction exceeds the history budget, the split is rejected rather
+than offering to clear history and proceed.
 Saving does not clear history. The saved project, not the history position,
 is the reference for unsaved changes.
 

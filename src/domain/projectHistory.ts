@@ -103,7 +103,7 @@ function apply(project: ProjectFile, change: Change, direction: HistoryDirection
   } else if (change.routes) {
     const edit = change.routes
     routes = replace(routes, edit)
-    if (edit.remove && edit.items.length) {
+    if (edit.remove && edit.items.length && routes[edit.index].id === project.routes[edit.index].id) {
       routes[edit.index] = { ...routes[edit.index], visibility: project.routes[edit.index].visibility }
     }
   }

@@ -9,7 +9,7 @@ type Props = {
   map: L.Map | null
   activeRoute: Route | undefined
   activeRouteId: string
-  point: ProfilePointDetails | null
+  point: Pick<ProfilePointDetails, 'routeId' | 'coordinate'> | null
 }
 
 export function useMapProfileMarker({ map, activeRoute, activeRouteId, point }: Props) {

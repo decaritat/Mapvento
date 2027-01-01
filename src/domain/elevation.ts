@@ -11,6 +11,13 @@ export const syntheticElevationProvider: ElevationProvider = {
 
 export const defaultElevationProvider: ElevationProvider = syntheticElevationProvider
 
+export function hasRecordedElevations(route: Route) {
+  // Splits freeze the displayed series, but only provider heights go in the
+  // segment cache, so later edits never mix synthetic and recorded heights.
+  return route.elevations?.length === getDisplayedRouteCoordinates(route).length &&
+    route.elevations.every(Number.isFinite) && !route.routingSegments?.some((segment) => !segment.elevations)
+}
+
 export function getDisplayedRouteElevations(
   route: Route,
   fallback: ElevationProvider = defaultElevationProvider,

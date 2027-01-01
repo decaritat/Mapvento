@@ -30,6 +30,7 @@ export function useMapContextMenu(
       coordinate: projectCoordinate(latlng),
       zoom: map.getZoom(),
       node,
+      onRouteLine: event.target instanceof Element && event.target.classList.contains('active-route-line'),
       keyboard: event instanceof KeyboardEvent,
       returnFocus: () => {
         const element = marker?.getElement()
