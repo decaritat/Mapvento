@@ -30,7 +30,7 @@ type Props = {
   toolMode: ToolMode
   routePropertiesOpen: boolean
   projectGeneration: number
-  mapHoveredPoint: ProfilePointDetails | null
+  mapHoveredPoint: Pick<ProfilePointDetails, 'routeId' | 'coordinate'> | null
   sectionCoordinates?: Coordinate[]
   selectedNode: NodeSelection | null
   selectedPoiId: string | null

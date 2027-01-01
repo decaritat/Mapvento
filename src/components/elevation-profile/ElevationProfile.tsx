@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { formatDistanceAxis, formatRouteMetrics, getDistanceScale, getElevationScale, profileDetailsAtIndex, type ElevationScale } from '../../domain/routeMetrics'
 import type { ProfilePointDetails, Route } from '../../domain/routeModel'
+import { hasRecordedElevations } from '../../domain/elevation'
 import { distanceInUnit, durationInUnit, elevationInUnit, type Units } from '../../domain/settings'
 import { formatNumber } from '../../domain/numberFormat'
 import { ProfileRangeOverlay } from './ProfileRangeOverlay'
@@ -112,11 +113,6 @@ export function ElevationProfile({ activeRoute, profile, profilePointDetails: po
   const activeElevationScale = getElevationScale(elevations)
   const activeDistanceScale = getDistanceScale(distanceInUnit(activeMetrics?.length ?? 0, units.distance))
   const canInspect = Boolean(activeRoute && activeMetrics && elevations.length >= 2 && activeMetrics.length > 0)
-  const hasRecordedElevations = Boolean(
-    activeRoute?.elevations?.length === full?.elevations.length &&
-    elevations.length > 0 &&
-    activeRoute?.elevations?.every(Number.isFinite),
-  )
   const selectedIndex = selection && activeRoute &&
     selection.route.id === activeRoute.id &&
     selection.route.geometry === activeRoute.geometry &&
@@ -365,7 +361,7 @@ export function ElevationProfile({ activeRoute, profile, profilePointDetails: po
                 </div>
                 {canInspect && (
                 <>
-                {!hasRecordedElevations && (
+                {activeRoute && !hasRecordedElevations(activeRoute) && (
                   <p className="profile-message">Keine vollständigen Höhenwerte vorhanden. Das Profil verwendet synthetische Ersatzwerte.</p>
                 )}
                 {detail && range && full && (

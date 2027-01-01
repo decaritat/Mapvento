@@ -215,8 +215,10 @@ export function getCumulativeDistances(coordinates: Coordinate[]) {
 export function getRoutePositionKm(route: Route, coordinate: Coordinate): number | null {
   const geometry = getDisplayedRouteCoordinates(route)
   if (geometry.length < 2) return null
+  return projectOntoRoute(geometry, getCumulativeDistances(geometry), coordinate)
+}
 
-  const distances = getCumulativeDistances(geometry)
+export function projectOntoRoute(geometry: Coordinate[], distances: number[], coordinate: Coordinate) {
   let closestDistanceSquared = Number.POSITIVE_INFINITY
   let closestPosition = 0
 
@@ -225,23 +227,24 @@ export function getRoutePositionKm(route: Route, coordinate: Coordinate): number
     const to = geometry[index + 1]
     const latitudeScale =
       Math.cos((((from[1] + to[1] + coordinate[1]) / 3) * Math.PI) / 180) || 1
-    const pointX = coordinate[0] * latitudeScale
+    const pointX = (coordinate[0] - from[0]) * latitudeScale
     const pointY = coordinate[1]
-    const fromX = from[0] * latitudeScale
     const fromY = from[1]
     const deltaX = (to[0] - from[0]) * latitudeScale
     const deltaY = to[1] - from[1]
     const segmentLengthSquared = deltaX * deltaX + deltaY * deltaY
     const fraction = segmentLengthSquared === 0
       ? 0
-      : Math.min(1, Math.max(0, ((pointX - fromX) * deltaX + (pointY - fromY) * deltaY) / segmentLengthSquared))
+      : Math.min(1, Math.max(0, (pointX * deltaX + (pointY - fromY) * deltaY) / segmentLengthSquared))
     const distanceSquared =
-      (pointX - fromX - fraction * deltaX) ** 2 +
+      (pointX - fraction * deltaX) ** 2 +
       (pointY - fromY - fraction * deltaY) ** 2
 
-    if (distanceSquared < closestDistanceSquared) {
+    // Keep the earlier passage when reversed segments differ only by rounding.
+    if (distanceSquared + Math.max(1e-24, distanceSquared * 1e-12) < closestDistanceSquared) {
       closestDistanceSquared = distanceSquared
-      closestPosition = distances[index] + fraction * (distances[index + 1] - distances[index])
+      closestPosition = fraction === 1 ? distances[index + 1]
+        : distances[index] + fraction * (distances[index + 1] - distances[index])
     }
   }
 

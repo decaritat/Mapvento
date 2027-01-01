@@ -2,6 +2,9 @@ import { act, StrictMode, useLayoutEffect, useState, type Dispatch, type SetStat
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { initialProject, normalizeProject } from '../src/domain/project'
+import { splitRoute } from '../src/domain/routeSplit'
+import { withRoutingInputs } from '../src/domain/routeSegments'
+import { hasRecordedElevations } from '../src/domain/elevation'
 import { getRouteCoordinates, type Coordinate, type ProjectFile, type Route } from '../src/domain/routeModel'
 import { useRouteRouting } from '../src/features/route-routing/useRouteRouting'
 import type { RouteGeometry, RoutingAdapter } from '../src/domain/routing'
@@ -315,6 +318,27 @@ describe('routing lifecycle', () => {
     await resolve(3, [[15, 54], [17, 55]])
     expect(project.routes[0]).toMatchObject({ routingState: 'ready' })
     expect(project.routes[0].geometry?.at(-1)).toEqual([17, 55])
+  })
+
+  it('reopens split fallback and straight sections intact and only requests a new segment on edit', async () => {
+    const source: Route = {
+      ...route, routingState: 'fallback', routingError: 'Offline',
+      routingFailures: [{ nodeId: 'two', message: 'Offline' }],
+      nodes: [...route.nodes, { id: 'three', coordinate: [15, 54], segmentMode: 'straight' }],
+      geometry: [[13, 52], [14, 53], [14.6, 53.6], [15, 54]],
+      timestamps: ['2026-01-01T10:00Z', '2026-01-01T11:00Z', null, '2026-01-01T12:00Z'],
+    }
+    const parts = splitRoute({ ...initialProject, routes: [source] }, 50, { keep: false, assignment: 'auto' })
+    await mount(normalizeProject(JSON.parse(JSON.stringify(parts))).routes)
+    expect(requests).toHaveLength(0)
+    const second = project.routes[1]
+    expect(hasRecordedElevations(second)).toBe(false)
+    expect(second.timestamps).toEqual(parts.routes[1].timestamps)
+    expect(second.elevations).toEqual(parts.routes[1].elevations)
+    await changeRoute(second.id, (item) => withRoutingInputs(item, [...item.nodes, { id: 'new', coordinate: [16, 55] }]))
+    expect(requests).toHaveLength(1)
+    await resolve(0, [[15, 54], [16, 55]])
+    expect(project.routes[1].geometry).toEqual([...second.geometry!, [16, 55]])
   })
 
   it('builds a straight-only route without a routing request', async () => {

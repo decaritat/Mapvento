@@ -17,6 +17,9 @@ import { RouteList } from '../components/routes/RouteList'
 import { ImageExportDialog } from '../features/image-export/ImageExportDialog'
 import { RouteEditor } from '../components/routes/RouteEditor'
 import { RouteCreationDialog } from '../components/routes/RouteCreationDialog'
+import { RouteSplitDialog } from '../components/routes/RouteSplitDialog'
+import { canSplitRoute, mapSplitDistance, splitRoute, type SplitOptions } from '../domain/routeSplit'
+import { rangeDistance } from '../components/elevation-profile/useProfileRange'
 import { PointEditor } from '../components/points/PointEditor'
 import { PoiList } from '../components/points/PoiList'
 import { MapToolbar } from '../components/map/MapToolbar'
@@ -40,6 +43,7 @@ import {
 import { checkForUpdate, type AvailableUpdate } from '../features/update-check/updateCheck'
 import { requestRouteGeometry, ROUTING_PROVIDER } from '../features/route-routing/brouter'
 import {
+  getDisplayedRouteCoordinates,
   type Coordinate,
   type MapPoint,
   type ProfilePointDetails,
@@ -47,6 +51,7 @@ import {
   type RouteSegmentMode,
 } from '../domain/routeModel'
 import {
+  coordinateAtDistance,
   isValidDistanceMarkerStepKm,
   selectedRoutePointDetails,
   DISTANCE_MARKER_MAX_STEP_KM,
@@ -177,6 +182,9 @@ function App() {
   const [projectChangeDescription, setProjectChangeDescription] = useState('')
   const projectChangeChoiceRef = useRef<((choice: 'save' | 'discard' | 'cancel') => void) | null>(null)
   const [contextMenu, setContextMenu] = useState<MapMenu | null>(null)
+  const [split, setSplit] = useState<{
+    route: Route; distance: number; trigger: HTMLElement | null; marker: { routeId: string; coordinate: Coordinate }
+  } | null>(null)
   const { openOnlineMap, failure: mapLinkFailure, dismissFailure: dismissMapLinkFailure } = useOnlineMaps()
   const [layerId, setLayerId] = useState(initial.project.mapLayerId)
   const [openRouteMenu, setOpenRouteMenu] = useState<{
@@ -486,7 +494,7 @@ function App() {
   const { mapContainer, exportSourceView, focusRouteOnMap, focusPointOnMap, focusSearchResultOnMap, clearSearchLayer, getMapView, mapZoom, osmPlaces } = useLeafletMap({
     project, editProject, setDragging, activeRoute, layerId, mapLayerRetry, toolMode, routePropertiesOpen, projectGeneration,
     start: initial.settings.start, units: settings.units, placesDiagnostics: settings.developer.placesDiagnostics,
-    mapHoveredPoint: hoveredProfilePoint, sectionCoordinates: profile.section?.coordinates,
+    mapHoveredPoint: split?.marker ?? hoveredProfilePoint, sectionCoordinates: profile.section?.coordinates,
     selectedNode, selectedPoiId: selectedPoi?.pointId ?? null, selectPoiFromMap, contextMenu, setSelectedNode, setContextMenu,
     setErrorBanner, setNotice, setCacheWarning, setSearchMessage, openPointEditor, appendNode, updateNode, insertNodeAtCoordinate,
   })
@@ -705,7 +713,7 @@ function App() {
     reportProblem,
   })
 
-  const dialogOpen = routePropertiesOpen || aboutOpen || cacheOpen || settingsOpen || routeCreationDialogOpen ||
+  const dialogOpen = Boolean(split) || routePropertiesOpen || aboutOpen || cacheOpen || settingsOpen || routeCreationDialogOpen ||
     exitDialogOpen || projectChangeDialogOpen || Boolean(availableUpdate || osmPlaces.selectedPlace || imageExportRoute || gpxExport)
 
   useEffect(() => {
@@ -747,6 +755,47 @@ function App() {
   async function createNewProject() {
     const { projectToSave, isCurrent } = projectWithDraft()
     await newProject(projectToSave, isCurrent, () => askBeforeProjectChange('new'))
+  }
+
+  function openMapSplit() {
+    const full = profile.full
+    if (!contextMenu || !canSplitRoute(activeRoute) || !full) return
+    const distance = mapSplitDistance(activeRoute, contextMenu.coordinate, full.distances, contextMenu.node?.nodeId)
+    const trigger = mapContainer.current
+    setContextMenu(null)
+    if (!(distance > 0 && distance < full.length)) {
+      setNotice('Wähle einen Trennpunkt zwischen Start und Ziel. Beide Teile müssen eine positive Länge haben.')
+      trigger?.focus()
+      return
+    }
+    const coordinate = coordinateAtDistance(getDisplayedRouteCoordinates(activeRoute), full.distances, distance)
+    setSplit({ route: activeRoute, distance, trigger, marker: { routeId: activeRoute.id, coordinate } })
+  }
+
+  function confirmSplit(options: SplitOptions) {
+    if (!split) return
+    setSplit(null)
+    const accepted = applyProjectEdit((current) => {
+      if (current.routes.find((route) => route.id === current.activeRouteId) !== split.route) {
+        setNotice('Die Route hat sich geändert. Wähle den Trennpunkt erneut.')
+        return
+      }
+      try {
+        return {
+          project: splitRoute(current, split.distance, options), label: 'Route trennen',
+          onBudgetExceeded: () => reportProblem('Route nicht getrennt: Die Trennung überschreitet den Verlaufsspeicher (32 MiB) und wäre nicht rückgängig zu machen.'),
+        }
+      } catch (error) {
+        if (!(error instanceof Error)) throw error
+        reportProblem(`Route nicht getrennt: ${error.message}`)
+      }
+    })
+    if (accepted) {
+      setHoveredProfilePoint(null)
+      setSelectedNode(null)
+      setSelectedPoi(null)
+      setNotice('Route getrennt. Teil 1 ist aktiv.')
+    }
   }
 
   function navigateHistory(direction: HistoryDirection) {
@@ -1221,6 +1270,8 @@ function App() {
             {contextMenu && (
               <MapContextMenu
                 menu={contextMenu}
+                onSplit={canSplitRoute(activeRoute) && (contextMenu.onRouteLine || contextMenu.node?.routeId === activeRoute.id)
+                  ? openMapSplit : undefined}
                 route={contextMenu.node ? activeRoute : undefined}
                 toolMode={toolMode}
                 onModeChange={changeSegmentMode}
@@ -1246,6 +1297,9 @@ function App() {
             setElevationExpanded={setElevationExpanded} units={settings.units} />
         </section>
       </main>
+      {split && createPortal(<RouteSplitDialog name={split.route.name} restoreFocus={split.trigger}
+        position={`${rangeDistance(split.distance, settings.units.distance, split.distance)} ${settings.units.distance}`}
+        onClose={() => setSplit(null)} onConfirm={confirmSplit} />, document.body)}
       {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
       {settingsOpen && <SettingsDialog settings={settings} getMapView={getMapView} onSave={saveSettings} onClose={() => setSettingsOpen(false)}
         desktop={isTauri()} onLoggingError={reportProblem} />}

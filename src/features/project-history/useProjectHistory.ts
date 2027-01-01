@@ -27,13 +27,19 @@ export function useProjectHistory(initial: ProjectFile) {
     publish(startHistory(project))
   }, [publish])
 
-  const applyProjectEdit = useCallback((update: (project: ProjectFile) => { project: ProjectFile; label: string } | undefined) => {
+  const applyProjectEdit = useCallback((update: (project: ProjectFile) => {
+    project: ProjectFile; label: string; onBudgetExceeded?: () => void
+  } | undefined) => {
     const previous = current.current
     const edit = update(previous.project)
     if (!edit) return false
     const { project, label } = edit
     const next = recordEdit(previous, project, label)
     if (!next) {
+      if (edit.onBudgetExceeded) {
+        edit.onBudgetExceeded()
+        return false
+      }
       if (!window.confirm('Diese Änderung ist zu groß für den Verlauf (32 MiB). Wenn du fortfährst, wird der bisherige Verlauf gelöscht. Die Änderung lässt sich nicht rückgängig machen. Trotzdem fortfahren?')) return false
       recordApplicationIssue('Einzelne Änderung überschreitet das Speicherbudget. Verlauf geleert.', 'project-history', 'WARN')
     }

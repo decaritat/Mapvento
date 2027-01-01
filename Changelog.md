@@ -10,6 +10,7 @@ once released versions are maintained.
 
 ### Added
 
+- Split an editable route from the map, keep or replace the original, and distribute its POIs.
 - Copy routes with new route and waypoint IDs, preserved read-only state, and shared assigned POIs.
 
 ### Fixed

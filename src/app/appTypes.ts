@@ -18,6 +18,7 @@ export type MapMenu = {
   coordinate: Coordinate
   zoom: number
   node?: NodeSelection
+  onRouteLine?: boolean
   keyboard: boolean
   returnFocus: () => void
 }

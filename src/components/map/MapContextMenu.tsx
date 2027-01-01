@@ -10,12 +10,13 @@ type Props = {
   onModeChange: (mode: RouteSegmentMode) => void
   onRetry: () => void
   onDelete: () => void
+  onSplit?: () => void
   onClose: () => void
   onOpenMap: (provider: OnlineMap) => void
 }
 
 export function MapContextMenu({
-  menu, route, toolMode, onModeChange, onRetry, onDelete, onClose, onOpenMap,
+  menu, route, toolMode, onModeChange, onRetry, onDelete, onClose, onOpenMap, onSplit,
 }: Props) {
   const menuRef = useRef<HTMLDivElement>(null)
   const editing = toolMode === 'route' || toolMode === 'straight'
@@ -46,9 +47,10 @@ export function MapContextMenu({
       style={{ left: menu.x, top: menu.y }}
       onClick={(event) => event.stopPropagation()}
       role="group"
-      aria-label={node ? 'Routenpunkt-Aktionen' : 'Onlinekarten'}
+      aria-label={node ? 'Routenpunkt-Aktionen' : onSplit ? 'Routenaktionen' : 'Onlinekarten'}
     >
       <span className="map-menu-target" aria-hidden="true" style={{ left: menu.x, top: menu.y }} />
+      {onSplit && <button onClick={onSplit}>Hier trennen</button>}
       {route?.editable && index > 0 && node && (
         <>
           <button disabled={!editing} aria-pressed={mode === 'routed'} onClick={() => {
