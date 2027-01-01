@@ -8,6 +8,10 @@ once released versions are maintained.
 
 ## [Unreleased]
 
+### Added
+
+- Copy routes with new route and waypoint IDs, preserved read-only state, and shared assigned POIs.
+
 ### Fixed
 
 - Prevent native text selection when dragging tours in the sidebar.

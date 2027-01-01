@@ -64,6 +64,12 @@ import { useProjectFiles } from '../features/project-files/useProjectFiles'
 import { GpxExportDialog } from '../features/project-files/GpxExportDialog'
 import { lacksOriginalGpxTrack } from '../domain/gpx'
 import { uid } from '../domain/uid'
+import {
+  copyRoute as copyRouteInProject,
+  createRouteCopyNumbers,
+  rememberRouteCopyName,
+  routeCopyName,
+} from '../domain/routeCopy'
 import { createPoiDraftFromOsmPlace } from '../features/osm-places/poiDraft'
 import type { Place } from '../features/osm-places/places'
 import type { ErrorBanner, MapMenu, NodeSelection, PoiSelection, ToolMode } from './appTypes'
@@ -134,6 +140,7 @@ function App() {
   }, [editingProjectName, projectNameDraft, projectDescriptionDraft])
   const [toolMode, setToolMode] = useState<ToolMode>('route')
   const [projectGeneration, setProjectGeneration] = useState(0)
+  const routeCopyNumbers = useRef(createRouteCopyNumbers(project.routes))
   const [routeCreationDialogOpen, setRouteCreationDialogOpen] = useState(false)
   const [routeCreationMode, setRouteCreationMode] = useState<'new' | 'gpx'>('new')
   const [imageExportRoute, setImageExportRoute] = useState<Route | null>(null)
@@ -562,6 +569,17 @@ function App() {
     }
   }
 
+  function copyRoute(route: Route) {
+    const copiedName = routeCopyName(route.name, project.routes, routeCopyNumbers.current)
+    const copiedProject = copyRouteInProject(project, route.id, uid, routeCopyNumbers.current)
+    if (!editProject(`Route „${route.name}“ kopiert`, () => copiedProject)) return
+    rememberRouteCopyName(copiedName, routeCopyNumbers.current)
+    setSelectedNode(null)
+    setSelectedPoi(null)
+    setContextMenu(null)
+    setNotice('Route kopiert.')
+  }
+
   function deleteRoute({ id: routeId, name }: Route) {
     if (!editProject(`Route „${name}“ gelöscht`, (current) => {
       const remainingRoutes = current.routes.filter((route) => route.id !== routeId)
@@ -611,7 +629,8 @@ function App() {
     getExportContext,
   } = useProjectFiles({
     project, replaceProject, editProject, setLayerId, setNotice, reportProblem,
-    onProjectReplaced: () => {
+    onProjectReplaced: (replacedProject) => {
+      routeCopyNumbers.current = createRouteCopyNumbers(replacedProject.routes)
       setProjectGeneration((generation) => generation + 1)
       cancelProjectNameEdit()
       setRouteEditor(null)
@@ -1070,6 +1089,7 @@ function App() {
             ? <RouteList key={sidebarCollapsed ? 'compact' : 'expanded'} project={project}
               units={settings.units} compact={sidebarCollapsed}
               onCreateRoute={openRouteCreationDialog}
+              onCopyRoute={copyRoute}
               onMoveRoute={(id, index) => editProject('Touren neu angeordnet', (current) => moveRoute(current, id, index))}
               openRouteMenu={openRouteMenu} setOpenRouteMenu={setOpenRouteMenu}
               routeMenuRef={routeMenuRef} routeMenuPopoverRef={routeMenuPopoverRef}

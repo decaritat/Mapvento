@@ -2407,6 +2407,7 @@ describe('application interactions', () => {
       const menuItems = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
         .map((item) => item.textContent?.trim())
       expect(menuItems).toContain('Eigenschaften')
+      expect(menuItems.slice(-2)).toEqual(['Route kopieren', 'Route entfernen'])
       expect(menuItems).toContain('Als Bild exportieren…')
       expect(menuItems).toContain('GPX exportieren')
       expect(workspace.classList.contains('sidebar-collapsed')).toBe(true)
@@ -2420,14 +2421,18 @@ describe('application interactions', () => {
         .find((item) => item.textContent?.trim() === 'Abbrechen')!
       await act(async () => cancel.click())
 
+      await act(async () => routeActions.click())
+      const copy = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+        .find((item) => item.textContent?.trim() === 'Route kopieren')!
+      await act(async () => copy.click())
+      const copyName = `${routeName} (2)`
       const routeButton = Array.from(container.querySelectorAll<HTMLButtonElement>('.route-card-main'))
-        .find((item) => item.textContent?.includes(routeName))!
-      await act(async () => routeButton.click())
-      expect(container.querySelector('.route-card.selected')?.textContent).toContain(routeName)
+        .find((item) => item.textContent?.includes(copyName))!
+      expect(container.querySelector('.route-card.selected')?.textContent).toContain(copyName)
       expect(routeButton.getAttribute('aria-current')).toBe('true')
 
       await act(async () => routeButton.focus())
-      expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(routeName)
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(copyName)
     } finally {
       await act(async () => root.unmount())
       container.remove()

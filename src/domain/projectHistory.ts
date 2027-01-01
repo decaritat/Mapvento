@@ -16,6 +16,7 @@ type Change = {
   routeOrder?: number[]
   routes?: Replacement<Route>
   points?: Replacement<MapPoint>
+  previousRouteId: string
   preferredRouteId: string
 }
 
@@ -44,7 +45,10 @@ function replacement<T>(current: T[], target: T[]): Replacement<T> | undefined {
 }
 
 function difference(current: ProjectFile, target: ProjectFile) {
-  const change: Change = { preferredRouteId: target.activeRouteId }
+  const change: Change = {
+    previousRouteId: current.activeRouteId,
+    preferredRouteId: target.activeRouteId,
+  }
   if (current.name !== target.name || current.description !== target.description) {
     change.properties = { name: target.name, description: target.description }
   }
@@ -89,7 +93,7 @@ export function remainingActiveRoute(routes: Route[], active: string, preferred:
   return routes.find((route) => route.visibility !== 'hidden')?.id ?? ''
 }
 
-function apply(project: ProjectFile, change: Change): ProjectFile {
+function apply(project: ProjectFile, change: Change, direction: HistoryDirection): ProjectFile {
   let routes = project.routes
   if (change.routeOrder) {
     routes = change.routeOrder.map((index) => project.routes[index])
@@ -113,12 +117,21 @@ function apply(project: ProjectFile, change: Change): ProjectFile {
       return currentVisibility === undefined ? rest : { ...rest, visibility: currentVisibility }
     })
   }
+  const preferredRouteWasAdded = direction === 'redo'
+    && change.routes?.items.some((route) => route.id === change.preferredRouteId)
+    && !project.routes.some((route) => route.id === change.preferredRouteId)
   return {
     ...project,
     ...change.properties,
     routes,
     points,
-    activeRouteId: remainingActiveRoute(routes, project.activeRouteId, change.preferredRouteId),
+    activeRouteId: remainingActiveRoute(
+      routes,
+      preferredRouteWasAdded && project.activeRouteId === change.previousRouteId
+        ? ''
+        : project.activeRouteId,
+      change.preferredRouteId,
+    ),
   }
 }
 
@@ -172,7 +185,7 @@ export function replay(history: ProjectHistory, direction: HistoryDirection): Pr
   const future = [...history.future]
   const step = (undo ? past : future).pop()
   if (!step) return history
-  const project = apply(history.project, step.change)
+  const project = apply(history.project, step.change, direction)
   // Capture the actual outgoing state, including any completed routing/retry.
   const change = difference(project, history.project)
   let bytes = estimate(step.label) + estimate(change)

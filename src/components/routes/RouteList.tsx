@@ -51,10 +51,11 @@ function sortRoutePois(points: MapPoint[], route: Route, sort: PoiSort) {
 export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuRef, routeMenuPopoverRef,
   routeMenuButtonRef, routeCardRefs, selectRoute, focusRoute, cycleVisibility, openRouteActions, showRouteProperties, exportRoute, compact,
   selectedPoi, onSelectPoi, onMoveRoute,
-  openImageExport, confirmDeleteRoute, onCreateRoute, units }: {
+  openImageExport, confirmDeleteRoute, onCopyRoute, onCreateRoute, units }: {
   units: Units
   compact: boolean
   onCreateRoute: () => void
+  onCopyRoute: (route: Route) => void
   onMoveRoute: (id: string, index: number) => void
   project: ProjectFile
   selectedPoi: PoiSelection | null
@@ -401,6 +402,18 @@ export function RouteList({ project, openRouteMenu, setOpenRouteMenu, routeMenuR
                   }}
                 >
                   GPX exportieren
+                </button>
+                <button
+                  className="route-menu-item"
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenRouteMenu(null)
+                    routeMenuButtonRef.current?.focus()
+                    onCopyRoute(openMenuRoute)
+                  }}
+                >
+                  Route kopieren
                 </button>
                 <button
                   className="route-menu-item danger"
